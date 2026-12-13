@@ -1,0 +1,323 @@
+import { useState } from 'react'
+import { Coins, ExternalLink, Gem, MessageSquarePlus, Zap } from 'lucide-react'
+import { RELIC_ERA_GUIDES } from '../../data/curated/relics'
+import { useAppStore } from '../../hooks/useAppStore'
+import { useMarketPrices } from '../../hooks/useMarketPrices'
+import { pickText } from '../../i18n/translations'
+import type { RelicEraGuide, WorldstateData } from '../../types/warframe'
+import { BilingualTextLine, CopyButton } from '../common/BilingualLabel'
+
+export function RelicsPanel({ worldstate }: { worldstate: WorldstateData }) {
+  const { lang, playerFilter, focusedId, setFocusedId } = useAppStore()
+  const { primeSets, updatedAt } = useMarketPrices()
+  const [selectedEra, setSelectedEra] = useState<'ALL' | RelicEraGuide['era']>('ALL')
+
+  // Interactive Radshare builder state
+  const [recruitEra, setRecruitEra] = useState<'Lith' | 'Meso' | 'Neo' | 'Axi'>('Axi')
+  const [relicCode, setRelicCode] = useState('A18')
+  const [refinement, setRefinement] = useState<'Radshare' | 'Intshare'>('Radshare')
+  const [currentSquad, setCurrentSquad] = useState('2/4')
+
+  const preferSquad = playerFilter.party === 'squad'
+  const effectiveEra = focusedId && ['Lith', 'Meso', 'Neo', 'Axi', 'Aya'].includes(focusedId)
+    ? (focusedId as RelicEraGuide['era'])
+    : selectedEra
+
+  const eras = RELIC_ERA_GUIDES.filter((e) => effectiveEra === 'ALL' || e.era === effectiveEra)
+
+  const recruitStringEn = `H [${recruitEra} ${relicCode.toUpperCase() || 'X1'} Relic] ${refinement} ${currentSquad}`
+  const recruitStringZh = `開組 [${recruitEra === 'Lith' ? '古紀' : recruitEra === 'Meso' ? '前紀' : recruitEra === 'Neo' ? '中紀' : '後紀'} ${relicCode.toUpperCase() || 'X1'} 遺物] ${refinement === 'Radshare' ? '光輝' : '無暇'} ${currentSquad}`
+
+  return (
+    <div className="space-y-4">
+      {/* Era Tabs */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {(['ALL', 'Lith', 'Meso', 'Neo', 'Axi', 'Aya'] as const).map((era) => (
+          <button
+            key={era}
+            type="button"
+            onClick={() => {
+              setFocusedId(null)
+              setSelectedEra(era)
+            }}
+            className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+              effectiveEra === era
+                ? 'border-orokin bg-orokin text-on-orokin'
+                : 'border-border bg-card text-ink-muted hover:text-ink'
+            }`}
+          >
+            {era === 'ALL'
+              ? (lang === 'zh' ? '全紀元一覽' : 'All Eras')
+              : era === 'Lith'
+                ? (lang === 'zh' ? '古紀 Lith' : 'Lith')
+                : era === 'Meso'
+                  ? (lang === 'zh' ? '前紀 Meso' : 'Meso')
+                  : era === 'Neo'
+                    ? (lang === 'zh' ? '中紀 Neo' : 'Neo')
+                    : era === 'Axi'
+                      ? (lang === 'zh' ? '後紀 Axi' : 'Axi')
+                      : (lang === 'zh' ? '阿耶 Aya' : 'Aya')}
+          </button>
+        ))}
+      </div>
+
+      {/* Radshare Recruitment String Builder */}
+      <section className="rounded-2xl border border-orokin/40 bg-card p-4">
+        <div className="flex items-center gap-2 text-sm font-bold text-orokin-bright">
+          <MessageSquarePlus className="h-4 w-4" aria-hidden="true" />
+          <span>{lang === 'zh' ? '一鍵產生組隊招募頻道喊話（光輝 Radshare）' : 'Radshare Recruitment Chat Builder'}</span>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <select
+            value={recruitEra}
+            onChange={(e) => setRecruitEra(e.target.value as 'Lith' | 'Meso' | 'Neo' | 'Axi')}
+            aria-label="Relic Era"
+            className="rounded-xl border border-border bg-surface px-3 py-1.5 text-xs text-ink"
+          >
+            <option value="Lith">Lith 古紀</option>
+            <option value="Meso">Meso 前紀</option>
+            <option value="Neo">Neo 中紀</option>
+            <option value="Axi">Axi 後紀</option>
+          </select>
+
+          <input
+            type="text"
+            value={relicCode}
+            onChange={(e) => setRelicCode(e.target.value)}
+            placeholder="A18 / S16"
+            aria-label="Relic Code"
+            className="w-24 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs text-ink uppercase"
+          />
+
+          <select
+            value={refinement}
+            onChange={(e) => setRefinement(e.target.value as 'Radshare' | 'Intshare')}
+            aria-label="Refinement"
+            className="rounded-xl border border-border bg-surface px-3 py-1.5 text-xs text-ink"
+          >
+            <option value="Radshare">光輝 Radshare (金/銀檔)</option>
+            <option value="Intshare">無暇 Intshare (銅檔)</option>
+          </select>
+
+          <select
+            value={currentSquad}
+            onChange={(e) => setCurrentSquad(e.target.value)}
+            aria-label="Squad Count"
+            className="rounded-xl border border-border bg-surface px-3 py-1.5 text-xs text-ink"
+          >
+            <option value="1/4">1/4</option>
+            <option value="2/4">2/4</option>
+            <option value="3/4">3/4</option>
+          </select>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <code className="rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-void">
+            {lang === 'zh' ? recruitStringZh : recruitStringEn}
+          </code>
+          <CopyButton
+            value={recruitStringEn}
+            label={lang === 'zh' ? '複製英文服喊話' : 'Copy EN'}
+          />
+          <CopyButton
+            value={recruitStringZh}
+            label={lang === 'zh' ? '複製中文頻喊話' : 'Copy ZH'}
+          />
+        </div>
+      </section>
+
+      {/* Era Cards */}
+      <div className="space-y-4">
+        {eras.map((item) => {
+          const matchingFissures = worldstate.fissures
+            .filter((f) => f.tier.toLowerCase() === item.era.toLowerCase())
+            .slice(0, 3)
+
+          return (
+            <article key={item.era} className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="flex items-center gap-2 text-base font-bold text-ink">
+                  <Gem className="h-4 w-4 text-orokin" aria-hidden="true" />
+                  <BilingualTextLine text={item.name} inline />
+                </h2>
+
+                {matchingFissures.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {matchingFissures.map((f) => (
+                      <span
+                        key={f.id}
+                        className="inline-flex items-center gap-1 rounded-lg border border-void/40 bg-void/10 px-2 py-0.5 text-[11px] font-medium text-void"
+                      >
+                        <Zap className="h-3 w-3" aria-hidden="true" />
+                        {f.missionType} ({f.node}) · {f.eta}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div
+                  className={`rounded-xl border p-3.5 ${
+                    !preferSquad ? 'border-orokin/60 bg-orokin/5' : 'border-border/70 bg-surface/60'
+                  }`}
+                >
+                  <div className="flex items-center justify-between text-xs font-bold text-orokin-bright">
+                    <span>{lang === 'zh' ? '單人極速首選' : 'Best Solo Speedrun'}</span>
+                    <span className="font-mono text-success">{pickText(item.bestSoloNode.avgTime, lang)}</span>
+                  </div>
+                  <div className="mt-1 text-sm font-semibold text-ink">
+                    {pickText(item.bestSoloNode.node, lang)}
+                  </div>
+                  <div className="text-[11px] text-void">
+                    {pickText(item.bestSoloNode.planet, lang)} · {pickText(item.bestSoloNode.missionType, lang)}
+                  </div>
+                  <p className="mt-1.5 text-xs text-ink-muted">{pickText(item.bestSoloNode.note, lang)}</p>
+                </div>
+
+                <div
+                  className={`rounded-xl border p-3.5 ${
+                    preferSquad ? 'border-orokin/60 bg-orokin/5' : 'border-border/70 bg-surface/60'
+                  }`}
+                >
+                  <div className="flex items-center justify-between text-xs font-bold text-void">
+                    <span>{lang === 'zh' ? '組隊 / 無盡穩定農點' : 'Best Squad / Endless'}</span>
+                    <span className="font-mono text-success">{pickText(item.bestSquadNode.avgTime, lang)}</span>
+                  </div>
+                  <div className="mt-1 text-sm font-semibold text-ink">
+                    {pickText(item.bestSquadNode.node, lang)}
+                  </div>
+                  <div className="text-[11px] text-void">
+                    {pickText(item.bestSquadNode.planet, lang)} · {pickText(item.bestSquadNode.missionType, lang)}
+                  </div>
+                  <p className="mt-1.5 text-xs text-ink-muted">{pickText(item.bestSquadNode.note, lang)}</p>
+                </div>
+              </div>
+
+              {item.conduitTable && (
+                <div className="wf-table-wrap rounded-xl border border-border/70 bg-surface/60" tabIndex={0} role="region" aria-label="Disruption Rotation Table">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-border/70 text-ink-muted">
+                      <tr>
+                        <th className="px-3 py-2 font-semibold">{lang === 'zh' ? '波數 / 輪次' : 'Round'}</th>
+                        <th className="px-3 py-2 font-semibold">{lang === 'zh' ? '導管防守數量' : 'Conduits to Defend'}</th>
+                        <th className="px-3 py-2 font-semibold">{lang === 'zh' ? '獎勵輪替' : 'Reward Rotation'}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/40">
+                      {item.conduitTable.map((row) => (
+                        <tr key={row.round.en}>
+                          <td className="px-3 py-2 font-medium text-ink">{pickText(row.round, lang)}</td>
+                          <td className="px-3 py-2 text-orokin-bright">{pickText(row.conduits, lang)}</td>
+                          <td className="px-3 py-2 font-mono text-success">{row.rotation}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <p className="rounded-xl border border-border/50 bg-surface/70 px-3 py-2 text-xs text-ink-muted">
+                💡 {pickText(item.voidTraceTip, lang)}
+              </p>
+            </article>
+          )
+        })}
+      </div>
+
+      {/* Milestone 1: Prime Set Platinum & Ducat Efficiency (warframe.market snapshot) */}
+      {primeSets.length > 0 && (
+        <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-base font-bold text-ink">
+              <Coins className="h-5 w-5 text-orokin" aria-hidden="true" />
+              <span>
+                {lang === 'zh'
+                  ? '熱門 Prime 套組行情與杜卡德效益 (warframe.market 快照)'
+                  : 'Popular Prime Sets & Ducat Efficiency (warframe.market)'}
+              </span>
+            </h2>
+            {updatedAt && (
+              <span className="text-[11px] text-ink-muted">
+                {lang === 'zh' ? '快照：' : 'Snapshot: '}
+                {updatedAt.slice(0, 10)}
+              </span>
+            )}
+          </div>
+
+          <p className="text-xs text-ink-muted">
+            {lang === 'zh'
+              ? '協助快速判斷「刷遺物整套賣白金」或「拆金幣（Ducats / 白金）」哪個更划算。點擊項目可直達 warframe.market 查即時掛單。'
+              : 'Compare average Platinum sell prices against Ducat values. Tap any set to inspect live warframe.market orders.'}
+          </p>
+
+          {/* Mobile Card Layout */}
+          <div className="grid grid-cols-1 gap-2 sm:hidden">
+            {primeSets.map((ps) => (
+              <a
+                key={ps.id}
+                href={`https://warframe.market/items/${ps.slug}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between rounded-xl border border-border/70 bg-surface/70 p-3 text-xs hover:border-orokin"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 font-bold text-ink">
+                    <span className="truncate">{lang === 'zh' ? ps.nameZh : ps.nameEn}</span>
+                    <ExternalLink className="h-3 w-3 shrink-0 text-ink-muted" aria-hidden="true" />
+                  </div>
+                  <div className="text-[11px] text-ink-muted">
+                    {ps.era} · {ps.ducats} Ducats ({ps.ducatsPerPlat}/p)
+                  </div>
+                </div>
+                <div className="ml-2 shrink-0 text-right font-mono">
+                  <div className="font-bold text-orokin-bright">~{ps.avgPlat}p</div>
+                  <div className="text-[10px] text-success">min {ps.minSellPlat}p</div>
+                </div>
+              </a>
+            ))}
+          </div>
+
+          {/* Desktop Table Layout */}
+          <div className="hidden sm:block wf-table-wrap rounded-xl border border-border/70 bg-surface/60" tabIndex={0} role="region" aria-label="Prime Set Market Prices">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-border text-ink-muted bg-card/70">
+                <tr>
+                  <th className="px-3 py-2 font-semibold">{lang === 'zh' ? 'Prime 套組' : 'Prime Set'}</th>
+                  <th className="px-3 py-2 font-semibold">{lang === 'zh' ? '來源紀元' : 'Relic Era'}</th>
+                  <th className="px-3 py-2 font-semibold">{lang === 'zh' ? '最低賣單' : 'Min Sell'}</th>
+                  <th className="px-3 py-2 font-semibold">{lang === 'zh' ? '前5均價' : 'Avg Plat'}</th>
+                  <th className="px-3 py-2 font-semibold">{lang === 'zh' ? '杜卡德 / 效率' : 'Ducats (D/Plat)'}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/50">
+                {primeSets.map((ps) => (
+                  <tr key={ps.id} className="hover:bg-card/40">
+                    <td className="px-3 py-2 font-bold text-ink">
+                      <a
+                        href={`https://warframe.market/items/${ps.slug}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 hover:text-orokin-bright"
+                      >
+                        <span>{lang === 'zh' ? ps.nameZh : ps.nameEn}</span>
+                        <ExternalLink className="h-3 w-3 text-ink-muted" aria-hidden="true" />
+                      </a>
+                    </td>
+                    <td className="px-3 py-2 text-ink-muted">{ps.era}</td>
+                    <td className="px-3 py-2 font-mono text-success">{ps.minSellPlat}p</td>
+                    <td className="px-3 py-2 font-mono font-bold text-orokin-bright">~{ps.avgPlat}p</td>
+                    <td className="px-3 py-2 font-mono text-void">
+                      {ps.ducats} ({ps.ducatsPerPlat} D/p)
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+    </div>
+  )
+}

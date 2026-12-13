@@ -1,0 +1,241 @@
+import { describe, expect, it } from 'vitest'
+import modsData from '../../data/generated/mods.json'
+import marketData from '../../data/generated/market.json'
+import warframesData from '../../data/generated/warframes.json'
+import weaponsData from '../../data/generated/weapons.json'
+import { CATALOG_ARCANES } from '../../data/curated/arcanes'
+import { PRESET_BUILDS } from '../../data/curated/presetBuilds'
+import type { CatalogMod, CatalogWarframe, CatalogWeapon, MarketSnapshot } from '../../types/warframe'
+import { searchHub } from '../search'
+import { decodeBuildFromParam, encodeBuildToParam } from '../shareCodec'
+import {
+  calculateCapacity,
+  calculateWarframeStats,
+  calculateWeaponStats,
+  getModConflict,
+} from '../simulator'
+import { decodeSyncPayload, encodeSyncPayload, mergeUserData, type UserSyncState } from '../syncCodec'
+
+const warframes = warframesData as unknown as CatalogWarframe[]
+const weapons = weaponsData as unknown as CatalogWeapon[]
+const mods = modsData as unknown as CatalogMod[]
+
+describe('Curated & Generated Data Integrity', () => {
+  it('contains rich generated catalogs', () => {
+    expect(warframes.length).toBeGreaterThan(50)
+    expect(weapons.length).toBeGreaterThan(300)
+    expect(mods.length).toBeGreaterThan(300)
+  })
+
+  it('resolves every itemId and modId referenced in PRESET_BUILDS', () => {
+    const wfIds = new Set(warframes.map((w) => w.id))
+    const wpIds = new Set(weapons.map((w) => w.id))
+    const modIds = new Set(mods.map((m) => m.id))
+
+    for (const preset of PRESET_BUILDS) {
+      if (preset.itemKind === 'warframe') {
+        expect(wfIds.has(preset.itemId), `Missing warframe ${preset.itemId}`).toBe(true)
+      } else {
+        expect(wpIds.has(preset.itemId), `Missing weapon ${preset.itemId}`).toBe(true)
+      }
+
+      for (const variant of preset.variants) {
+        if (variant.auraOrStanceId) {
+          expect(modIds.has(variant.auraOrStanceId), `Missing aura/stance ${variant.auraOrStanceId}`).toBe(true)
+        }
+        if (variant.exilusId) {
+          expect(modIds.has(variant.exilusId), `Missing exilus ${variant.exilusId}`).toBe(true)
+        }
+        for (const mId of variant.modIds) {
+          if (mId) expect(modIds.has(mId), `Missing mod ${mId} in ${preset.id}`).toBe(true)
+        }
+        for (const sub of variant.substitutes) {
+          expect(modIds.has(sub.originalModId), `Missing original sub mod ${sub.originalModId}`).toBe(true)
+          expect(modIds.has(sub.substituteModId), `Missing substitute mod ${sub.substituteModId}`).toBe(true)
+        }
+      }
+    }
+  })
+})
+
+describe('Cross-Language Search Engine', () => {
+  it('matches Traditional Chinese, English, and community aliases', () => {
+    const cellRes = searchHub('cell')
+    expect(cellRes.some((r) => r.targetId === 'orokin-cell')).toBe(true)
+
+    const zhRes = searchHub('電池')
+    expect(zhRes.some((r) => r.targetId === 'orokin-cell')).toBe(true)
+
+    const aliasRes = searchHub('三傻')
+    expect(aliasRes.some((r) => r.targetId === 'eidolon-trio')).toBe(true)
+
+    const frameAlias = searchHub('貓甲', { warframes, weapons })
+    expect(frameAlias.some((r) => r.targetId === 'build-khora-prime' || r.targetId === 'warframe:khora')).toBe(true)
+  })
+})
+
+describe('Build Simulator Engine', () => {
+  it('computes capacity, aura doubling, polarity halving, and mismatch rounding accurately', () => {
+    const growingPower = mods.find((m) => m.id === 'growing-power')! // drain 7, madurai
+    const blindRage = mods.find((m) => m.id === 'blind-rage')! // drain 16, madurai
+    const streamline = mods.find((m) => m.id === 'streamline')! // drain 9, naramon
+
+    const cap = calculateCapacity({
+      maxRank: 30,
+      hasPotato: true,
+      innatePolarities: ['madurai'],
+      innateAuraPolarity: 'madurai',
+      auraPolarity: 'madurai',
+      auraMod: growingPower,
+      exilusMod: null,
+      slotPolarities: ['madurai', 'vazarin', null, null, null, null, null, null],
+      slotMods: [blindRage, streamline, null, null, null, null, null, null],
+    })
+
+    // Base 30*2 = 60 + matching aura 7*2 = 14 => maxCapacity 74
+    expect(cap.maxCapacity).toBe(74)
+    // blindRage (16) in madurai => ceil(16/2) = 8; streamline (9, naramon) in vazarin => round(9*1.25) = 11
+    expect(cap.slotDrains[0]).toBe(8)
+    expect(cap.slotDrains[1]).toBe(11)
+    expect(cap.usedCapacity).toBe(19)
+    expect(cap.remainingCapacity).toBe(55)
+    expect(cap.formaUsed).toBe(1) // vazarin added beyond innate madurai
+  })
+
+  it('detects exclusive mod conflicts', () => {
+    expect(getModConflict('galvanized-chamber', ['split-chamber', 'serration'])).toBe('split-chamber')
+    expect(getModConflict('vital-sense', ['serration', 'split-chamber'])).toBeNull()
+  })
+
+  it('calculates weapon DPS and warframe modded stats', () => {
+    const nataruk = weapons.find((w) => w.id === 'nataruk')!
+    const serration = mods.find((m) => m.id === 'serration')!
+    const splitChamber = mods.find((m) => m.id === 'split-chamber')!
+    const pointStrike = mods.find((m) => m.id === 'point-strike')!
+    const vitalSense = mods.find((m) => m.id === 'vital-sense')!
+
+    const baseStats = calculateWeaponStats(nataruk, [])
+    const moddedStats = calculateWeaponStats(nataruk, [serration, splitChamber, pointStrike, vitalSense])
+    expect(moddedStats.burstDps).toBeGreaterThan(baseStats.burstDps * 4)
+    expect(moddedStats.critChance).toBeGreaterThan(baseStats.critChance)
+
+    const revenant = warframes.find((f) => f.id === 'revenant-prime')!
+    const blindRage = mods.find((m) => m.id === 'blind-rage')!
+    const wfStats = calculateWarframeStats(revenant, [blindRage])
+    expect(wfStats.abilityStrength).toBe(199)
+    expect(wfStats.abilityEfficiency).toBe(45)
+  })
+
+  it('auto-combines elements in slot order and applies innate weapon elements last', () => {
+    const burstonPrime = weapons.find((w) => w.id === 'burston-prime')!
+    const malignant = mods.find((m) => m.id === 'malignant-force')! // Toxin
+    const rime = mods.find((m) => m.id === 'rime-rounds')! // Cold
+    const hellfire = mods.find((m) => m.id === 'hellfire')! // Heat
+    const infected = mods.find((m) => m.id === 'infected-clip')! // Toxin
+
+    // Toxin + Cold + Heat => Viral + Heat; extra Toxin merges into Viral
+    const stats = calculateWeaponStats(burstonPrime, [malignant, rime, hellfire, infected])
+    expect(stats.elements.viral).toBeGreaterThan(0)
+    expect(stats.elements.heat).toBeGreaterThan(0)
+    expect(stats.elements.toxin).toBeUndefined()
+
+    // Torid has innate Toxin -> adding Rime Rounds (Cold) alone forms Viral!
+    const torid = weapons.find((w) => w.id === 'torid')!
+    const toridStats = calculateWeaponStats(torid, [rime])
+    expect(toridStats.elements.viral).toBeGreaterThan(0)
+    expect(toridStats.elements.toxin).toBeUndefined()
+  })
+
+  it('scales weapon DPS and warframe stats with Arcanes and Max Stacks', () => {
+    const burstonPrime = weapons.find((w) => w.id === 'burston-prime')!
+    const galvChamber = mods.find((m) => m.id === 'galvanized-chamber')!
+    const primaryMerciless = CATALOG_ARCANES.find((a) => a.id === 'primary-merciless')!
+
+    const noStacks = calculateWeaponStats(burstonPrime, [galvChamber], {
+      arcanes: [primaryMerciless],
+      maxStacks: false,
+    })
+    const withStacks = calculateWeaponStats(burstonPrime, [galvChamber], {
+      arcanes: [primaryMerciless],
+      maxStacks: true,
+    })
+    expect(withStacks.multishot).toBeGreaterThan(noStacks.multishot)
+    expect(withStacks.burstDps).toBeGreaterThan(noStacks.burstDps * 4)
+
+    const revenant = warframes.find((f) => f.id === 'revenant-prime')!
+    const moltAugmented = CATALOG_ARCANES.find((a) => a.id === 'molt-augmented')!
+    const wfWithStacks = calculateWarframeStats(revenant, [], {
+      arcanes: [moltAugmented],
+      maxStacks: true,
+    })
+    expect(wfWithStacks.abilityStrength).toBe(160)
+  })
+})
+
+describe('Market Snapshot Integrity', () => {
+  it('contains valid Prime sets and item prices from warframe.market', () => {
+    const snap = marketData as unknown as MarketSnapshot
+    expect(snap.source).toBe('warframe.market')
+    expect(snap.primeSets.length).toBeGreaterThan(10)
+    expect(Object.keys(snap.items).length).toBeGreaterThan(20)
+    for (const ps of snap.primeSets) {
+      expect(ps.avgPlat).toBeGreaterThan(0)
+      expect(ps.ducatsPerPlat).toBeGreaterThan(0)
+    }
+  })
+})
+
+describe('Share & Sync Codecs', () => {
+  it('round-trips build share URL parameter', () => {
+    const encoded = encodeBuildToParam({
+      name: 'My Torid SP',
+      itemId: 'torid',
+      itemKind: 'weapon',
+      hasPotato: true,
+      auraOrStanceId: null,
+      exilusId: 'sinister-reach',
+      slotModIds: ['galvanized-chamber', 'critical-delay', null, null, null, null, null, null],
+      slotPolarities: ['madurai', 'madurai', null, null, null, null, null, null],
+      arcaneIds: ['primary-merciless'],
+      maxStacks: true,
+    })
+    const decoded = decodeBuildFromParam(encoded)
+    expect(decoded).not.toBeNull()
+    expect(decoded?.itemId).toBe('torid')
+    expect(decoded?.hasPotato).toBe(true)
+    expect(decoded?.slotModIds[0]).toBe('galvanized-chamber')
+    expect(decoded?.arcaneIds).toEqual(['primary-merciless'])
+    expect(decoded?.maxStacks).toBe(true)
+  })
+
+  it('encodes, decodes, and merges user sync payloads cleanly', () => {
+    const current: UserSyncState = {
+      v: 1,
+      lang: 'zh',
+      theme: 'dark',
+      playerFilter: { stage: 'early', party: 'solo', hasLootFrame: false },
+      farmingList: [
+        { id: 'orokin-cell', nameZh: '奧羅金電池', nameEn: 'Orokin Cell', current: 5, target: 20, done: false },
+      ],
+      bookmarkedIds: ['eidolon-trio'],
+      completedRoadmapIds: ['rm-rhino-xoris'],
+      savedBuilds: [],
+    }
+    const { code } = encodeSyncPayload(current)
+    const parsed = decodeSyncPayload(code)
+    expect(parsed).not.toBeNull()
+
+    const incoming: UserSyncState = {
+      ...current,
+      farmingList: [
+        { id: 'orokin-cell', nameZh: '奧羅金電池', nameEn: 'Orokin Cell', current: 12, target: 20, done: false },
+        { id: 'argon-crystal', nameZh: '氬結晶', nameEn: 'Argon Crystal', current: 1, target: 4, done: false },
+      ],
+      bookmarkedIds: ['profit-taker'],
+    }
+    const merged = mergeUserData(current, incoming, 'merge')
+    expect(merged.farmingList).toHaveLength(2)
+    expect(merged.farmingList.find((i) => i.id === 'orokin-cell')?.current).toBe(12)
+    expect(merged.bookmarkedIds).toEqual(['eidolon-trio', 'profit-taker'])
+  })
+})

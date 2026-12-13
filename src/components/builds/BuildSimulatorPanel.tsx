@@ -1,0 +1,898 @@
+import { useEffect, useMemo, useState } from 'react'
+import {
+  Check,
+  Flame,
+  Plus,
+  RotateCcw,
+  Save,
+  Search,
+  Share2,
+  Sparkles,
+  Trash2,
+  Zap,
+} from 'lucide-react'
+import { CATALOG_ARCANES } from '../../data/curated/arcanes'
+import { useAppStore } from '../../hooks/useAppStore'
+import { UI_STRINGS, pickText } from '../../i18n/translations'
+import type { CatalogArcane, CatalogMod, CatalogWarframe, CatalogWeapon, Polarity } from '../../types/warframe'
+import { encodeBuildToParam } from '../../utils/shareCodec'
+import {
+  CYCLABLE_POLARITIES,
+  POLARITY_LABELS,
+  calculateCapacity,
+  calculateWarframeStats,
+  calculateWeaponStats,
+} from '../../utils/simulator'
+import { ModalDialog } from '../common/ModalDialog'
+import { ModPickerDialog } from './ModPickerDialog'
+
+export function BuildSimulatorPanel() {
+  const { lang, simulatorDraft, setSimulatorDraft, saveCustomBuild } = useAppStore()
+
+  const [warframes, setWarframes] = useState<CatalogWarframe[]>([])
+  const [weapons, setWeapons] = useState<CatalogWeapon[]>([])
+  const [mods, setMods] = useState<CatalogMod[]>([])
+  const [catalogLoaded, setCatalogLoaded] = useState(false)
+
+  // Build state
+  const [itemKind, setItemKind] = useState<'warframe' | 'weapon'>('warframe')
+  const [itemId, setItemId] = useState<string>('revenant-prime')
+  const [buildName, setBuildName] = useState<string>('Custom Build')
+  const [hasPotato, setHasPotato] = useState<boolean>(true)
+  const [auraOrStanceId, setAuraOrStanceId] = useState<string | null>('growing-power')
+  const [auraPolOverride, setAuraPolOverride] = useState<Polarity | null>('madurai')
+  const [exilusId, setExilusId] = useState<string | null>(null)
+  const [slotModIds, setSlotModIds] = useState<(string | null)[]>(Array(8).fill(null))
+  const [slotPolarities, setSlotPolarities] = useState<(Polarity | null)[]>(Array(8).fill(null))
+  const [arcaneIds, setArcaneIds] = useState<(string | null)[]>([null, null])
+  const [maxStacks, setMaxStacks] = useState<boolean>(true)
+
+  // Dialog states
+  const [itemPickerOpen, setItemPickerOpen] = useState(false)
+  const [itemPickerSearch, setItemPickerSearch] = useState('')
+  const [itemPickerFilter, setItemPickerFilter] = useState<'warframe' | 'Primary' | 'Secondary' | 'Melee'>('warframe')
+  const [modPickerTarget, setModPickerTarget] = useState<
+    { type: 'aura' | 'stance' | 'exilus' } | { type: 'normal'; index: number } | null
+  >(null)
+  const [arcanePickerSlot, setArcanePickerSlot] = useState<number | null>(null)
+
+  const [copiedShare, setCopiedShare] = useState(false)
+  const [savedNotice, setSavedNotice] = useState(false)
+
+  useEffect(() => {
+    Promise.all([
+      import('../../data/generated/warframes.json'),
+      import('../../data/generated/weapons.json'),
+      import('../../data/generated/mods.json'),
+    ]).then(([wf, wp, md]) => {
+      setWarframes(wf.default as unknown as CatalogWarframe[])
+      setWeapons(wp.default as unknown as CatalogWeapon[])
+      setMods(md.default as unknown as CatalogMod[])
+      setCatalogLoaded(true)
+    })
+  }, [])
+
+  const modMap = useMemo(() => {
+    const m = new Map<string, CatalogMod>()
+    for (const item of mods) m.set(item.id, item)
+    return m
+  }, [mods])
+
+  // Apply incoming preset/shared draft once catalog is loaded
+  useEffect(() => {
+    if (!catalogLoaded || !simulatorDraft) return
+    setItemKind(simulatorDraft.itemKind)
+    setItemId(simulatorDraft.itemId)
+    setBuildName(simulatorDraft.name)
+    setHasPotato(simulatorDraft.hasPotato)
+    setAuraOrStanceId(simulatorDraft.auraOrStanceId)
+    setExilusId(simulatorDraft.exilusId)
+    setArcaneIds(
+      simulatorDraft.arcaneIds && simulatorDraft.arcaneIds.length > 0
+        ? simulatorDraft.arcaneIds
+        : simulatorDraft.itemKind === 'warframe'
+          ? [null, null]
+          : [null]
+    )
+    if (typeof simulatorDraft.maxStacks === 'boolean') {
+      setMaxStacks(simulatorDraft.maxStacks)
+    }
+
+    if (simulatorDraft.slotPolarities.some(Boolean)) {
+      setSlotModIds(simulatorDraft.slotModIds)
+      setSlotPolarities(simulatorDraft.slotPolarities)
+    } else {
+      // Seed innate polarities and align preset mods to matching polarity slots first (avoiding mismatched drains)
+      const item =
+        simulatorDraft.itemKind === 'warframe'
+          ? warframes.find((w) => w.id === simulatorDraft.itemId)
+          : weapons.find((w) => w.id === simulatorDraft.itemId)
+      const innate = item?.polarities ?? []
+      const seededPols: (Polarity | null)[] = Array.from({ length: 8 }, (_, idx) => innate[idx] ?? null)
+      const arranged: (string | null)[] = Array(8).fill(null)
+      const modsToPlace = simulatorDraft.slotModIds
+        .filter((id): id is string => Boolean(id))
+        .sort((a, b) => (modMap.get(b)?.maxDrain ?? 0) - (modMap.get(a)?.maxDrain ?? 0))
+
+      const leftover: string[] = []
+      for (const mId of modsToPlace) {
+        const modPol = modMap.get(mId)?.polarity
+        const matchIdx = seededPols.findIndex((p, idx) => !arranged[idx] && p !== null && p === modPol)
+        if (matchIdx >= 0) {
+          arranged[matchIdx] = mId
+        } else {
+          leftover.push(mId)
+        }
+      }
+      for (const mId of leftover) {
+        const emptyIdx = seededPols.findIndex((p, idx) => !arranged[idx] && p === null)
+        if (emptyIdx >= 0) {
+          arranged[emptyIdx] = mId
+        } else {
+          const anyIdx = arranged.findIndex((m) => m === null)
+          if (anyIdx >= 0) arranged[anyIdx] = mId
+        }
+      }
+
+      setSlotModIds(arranged)
+      setSlotPolarities(seededPols)
+      if (simulatorDraft.itemKind === 'warframe') {
+        setAuraPolOverride((item as CatalogWarframe | undefined)?.auraPolarity ?? null)
+      } else {
+        setAuraPolOverride((item as CatalogWeapon | undefined)?.stancePolarity ?? null)
+      }
+    }
+    setSimulatorDraft(null)
+  }, [catalogLoaded, simulatorDraft, warframes, weapons, modMap, setSimulatorDraft])
+
+  const selectedWarframe = useMemo(
+    () => (itemKind === 'warframe' ? warframes.find((w) => w.id === itemId) ?? warframes[0] : undefined),
+    [itemKind, itemId, warframes]
+  )
+  const selectedWeapon = useMemo(
+    () => (itemKind === 'weapon' ? weapons.find((w) => w.id === itemId) ?? weapons[0] : undefined),
+    [itemKind, itemId, weapons]
+  )
+
+  const selectNewItem = (kind: 'warframe' | 'weapon', id: string) => {
+    setItemKind(kind)
+    setItemId(id)
+    setAuraOrStanceId(null)
+    setExilusId(null)
+    setSlotModIds(Array(8).fill(null))
+    setArcaneIds(kind === 'warframe' ? [null, null] : [null])
+
+    if (kind === 'warframe') {
+      const wf = warframes.find((w) => w.id === id)
+      setBuildName(`${wf ? (lang === 'zh' ? wf.nameZh : wf.nameEn) : id} Build`)
+      setAuraPolOverride(wf?.auraPolarity ?? null)
+      setSlotPolarities(Array.from({ length: 8 }, (_, idx) => wf?.polarities[idx] ?? null))
+    } else {
+      const wp = weapons.find((w) => w.id === id)
+      setBuildName(`${wp ? (lang === 'zh' ? wp.nameZh : wp.nameEn) : id} Build`)
+      setAuraPolOverride(wp?.stancePolarity ?? null)
+      setSlotPolarities(Array.from({ length: 8 }, (_, idx) => wp?.polarities[idx] ?? null))
+    }
+    setItemPickerOpen(false)
+  }
+
+  const equippedMods = useMemo(
+    () => slotModIds.map((id) => (id ? modMap.get(id) ?? null : null)),
+    [slotModIds, modMap]
+  )
+  const auraOrStanceMod = auraOrStanceId ? modMap.get(auraOrStanceId) ?? null : null
+  const exilusMod = exilusId ? modMap.get(exilusId) ?? null : null
+
+  const capacity = useMemo(() => {
+    const maxRank = selectedWeapon ? selectedWeapon.maxRank : 30
+    const innatePols = selectedWarframe?.polarities ?? selectedWeapon?.polarities ?? []
+    const innateAuraPol =
+      itemKind === 'warframe'
+        ? selectedWarframe?.auraPolarity ?? null
+        : selectedWeapon?.stancePolarity ?? null
+
+    return calculateCapacity({
+      maxRank,
+      hasPotato,
+      innatePolarities: innatePols,
+      innateAuraPolarity: innateAuraPol,
+      auraPolarity: auraPolOverride,
+      auraMod: auraOrStanceMod,
+      exilusMod,
+      slotPolarities,
+      slotMods: equippedMods,
+    })
+  }, [
+    selectedWarframe,
+    selectedWeapon,
+    itemKind,
+    hasPotato,
+    auraPolOverride,
+    auraOrStanceMod,
+    exilusMod,
+    slotPolarities,
+    equippedMods,
+  ])
+
+  const allStatsMods = useMemo(
+    () => [...equippedMods, exilusMod, auraOrStanceMod].filter(Boolean) as CatalogMod[],
+    [auraOrStanceMod, exilusMod, equippedMods]
+  )
+
+  const equippedArcanes = useMemo(
+    () =>
+      arcaneIds
+        .map((id) => (id ? CATALOG_ARCANES.find((a) => a.id === id) ?? null : null))
+        .filter(Boolean) as CatalogArcane[],
+    [arcaneIds]
+  )
+
+  const wfBaseStats = useMemo(
+    () => (selectedWarframe ? calculateWarframeStats(selectedWarframe, []) : null),
+    [selectedWarframe]
+  )
+  const wfModdedStats = useMemo(
+    () =>
+      selectedWarframe
+        ? calculateWarframeStats(selectedWarframe, allStatsMods, {
+            arcanes: equippedArcanes,
+            maxStacks,
+          })
+        : null,
+    [selectedWarframe, allStatsMods, equippedArcanes, maxStacks]
+  )
+
+  const wpBaseStats = useMemo(
+    () => (selectedWeapon ? calculateWeaponStats(selectedWeapon, []) : null),
+    [selectedWeapon]
+  )
+  const wpModdedStats = useMemo(
+    () =>
+      selectedWeapon
+        ? calculateWeaponStats(selectedWeapon, allStatsMods, {
+            arcanes: equippedArcanes,
+            maxStacks,
+          })
+        : null,
+    [selectedWeapon, allStatsMods, equippedArcanes, maxStacks]
+  )
+
+  const cyclePolarity = (index: number) => {
+    setSlotPolarities((prev) =>
+      prev.map((p, idx) => {
+        if (idx !== index) return p
+        const pos = CYCLABLE_POLARITIES.indexOf(p)
+        return CYCLABLE_POLARITIES[(pos + 1) % CYCLABLE_POLARITIES.length]
+      })
+    )
+  }
+
+  const handleShareUrl = async () => {
+    const param = encodeBuildToParam({
+      name: buildName,
+      itemId,
+      itemKind,
+      hasPotato,
+      auraOrStanceId,
+      auraPolarityOverride: auraPolOverride,
+      exilusId,
+      slotModIds,
+      slotPolarities,
+      arcaneIds,
+      maxStacks,
+    })
+    const url = `${window.location.origin}${window.location.pathname}?build=${param}`
+    try {
+      await navigator.clipboard.writeText(url)
+    } catch {}
+    setCopiedShare(true)
+    window.setTimeout(() => setCopiedShare(false), 2000)
+  }
+
+  const handleSaveBuild = () => {
+    saveCustomBuild({
+      name: buildName || (selectedWarframe?.nameEn ?? selectedWeapon?.nameEn ?? 'Build'),
+      itemId,
+      itemKind,
+      hasPotato,
+      auraOrStanceId,
+      auraPolarityOverride: auraPolOverride,
+      exilusId,
+      slotModIds,
+      slotPolarities,
+      arcaneIds,
+      maxStacks,
+    })
+    setSavedNotice(true)
+    window.setTimeout(() => setSavedNotice(false), 2000)
+  }
+
+  const pickerItems = useMemo(() => {
+    const q = itemPickerSearch.trim().toLowerCase()
+    if (itemPickerFilter === 'warframe') {
+      return warframes
+        .filter((w) => !q || [w.nameZh, w.nameEn, ...w.aliases].join(' ').toLowerCase().includes(q))
+        .slice(0, 60)
+    }
+    return weapons
+      .filter((w) => w.category === itemPickerFilter)
+      .filter((w) => !q || [w.nameZh, w.nameEn, ...w.aliases].join(' ').toLowerCase().includes(q))
+      .slice(0, 60)
+  }, [itemPickerFilter, itemPickerSearch, warframes, weapons])
+
+  if (!catalogLoaded) {
+    return (
+      <div className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-ink-muted">
+        {lang === 'zh' ? '正在載入 Warframe 全圖鑑模擬器資料庫...' : 'Loading full Warframe catalog...'}
+      </div>
+    )
+  }
+
+  const showAuraOrStance = itemKind === 'warframe' || selectedWeapon?.category === 'Melee'
+  const activeItemNameZh = selectedWarframe?.nameZh ?? selectedWeapon?.nameZh ?? itemId
+  const activeItemNameEn = selectedWarframe?.nameEn ?? selectedWeapon?.nameEn ?? itemId
+
+  return (
+    <div className="space-y-4">
+      {/* Top Bar: Equipment Selector + Actions */}
+      <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setItemPickerOpen(true)}
+            className="inline-flex items-center gap-2 rounded-xl border border-orokin/50 bg-surface px-3.5 py-2 text-left hover:border-orokin"
+          >
+            <div>
+              <div className="text-[11px] font-semibold uppercase text-orokin">
+                {itemKind === 'warframe'
+                  ? (lang === 'zh' ? '切換戰甲' : 'Change Warframe')
+                  : `${selectedWeapon?.category ?? ''} · ${lang === 'zh' ? '切換武器' : 'Change Weapon'}`}
+              </div>
+              <div className="text-sm font-bold text-ink">
+                {lang === 'zh' ? activeItemNameZh : activeItemNameEn}{' '}
+                {activeItemNameZh !== activeItemNameEn && (
+                  <span className="text-xs font-normal text-ink-muted">
+                    ({lang === 'zh' ? activeItemNameEn : activeItemNameZh})
+                  </span>
+                )}
+              </div>
+            </div>
+            <Search className="h-4 w-4 text-orokin" aria-hidden="true" />
+          </button>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setHasPotato((p) => !p)}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold ${
+                hasPotato
+                  ? 'border-orokin bg-orokin/15 text-orokin-bright'
+                  : 'border-border bg-surface text-ink-muted'
+              }`}
+            >
+              <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {itemKind === 'warframe'
+                  ? (lang === 'zh' ? '反應爐 (容量x2)' : 'Reactor (2x)')
+                  : (lang === 'zh' ? '催化劑 (容量x2)' : 'Catalyst (2x)')}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMaxStacks((m) => !m)}
+              title={
+                lang === 'zh'
+                  ? '開啟後計入鍍金卡、連擊卡與賦能滿層增益'
+                  : 'Include Galvanized, Combo, and Arcane max-stack bonuses'
+              }
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold ${
+                maxStacks
+                  ? 'border-void bg-void/15 text-void'
+                  : 'border-border bg-surface text-ink-muted'
+              }`}
+            >
+              <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{lang === 'zh' ? '實戰滿層 (Stacks)' : 'Max Stacks'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setAuraOrStanceId(null)
+                setExilusId(null)
+                setSlotModIds(Array(8).fill(null))
+                setArcaneIds(itemKind === 'warframe' ? [null, null] : [null])
+              }}
+              className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface px-3 py-2 text-xs text-ink-muted hover:text-ink"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{lang === 'zh' ? '清空卡槽' : 'Clear'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Name + Capacity Bar */}
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <input
+            type="text"
+            value={buildName}
+            onChange={(e) => setBuildName(e.target.value)}
+            aria-label="Build Name"
+            className="w-full sm:w-72 md:w-80 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-medium text-ink focus:border-orokin focus:outline-none"
+          />
+
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <div>
+              <span className="text-ink-muted">{lang === 'zh' ? '容量 ' : 'Capacity '}</span>
+              <span
+                className={`font-mono font-bold ${
+                  capacity.isOverCapacity ? 'text-danger' : 'text-success'
+                }`}
+              >
+                {capacity.remainingCapacity} / {capacity.maxCapacity}
+              </span>
+              <span className="ml-1 text-ink-muted">
+                ({lang === 'zh' ? '已用' : 'used'} {capacity.usedCapacity})
+              </span>
+            </div>
+            <div className="rounded-lg border border-border bg-surface px-2.5 py-1 font-mono text-orokin-bright">
+              Forma: {capacity.formaUsed}
+            </div>
+          </div>
+        </div>
+
+        <div className="h-2 w-full overflow-hidden rounded-full bg-surface">
+          <div
+            className={`h-full transition-all ${capacity.isOverCapacity ? 'bg-danger' : 'bg-orokin'}`}
+            style={{
+              width: `${Math.min(100, Math.round((capacity.usedCapacity / Math.max(1, capacity.maxCapacity)) * 100))}%`,
+            }}
+          />
+        </div>
+      </div>
+
+      {/* Main Split: Mod Grid (Left) + Live Stats (Right) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        {/* Mod Slots */}
+        <div className="lg:col-span-7 space-y-3">
+          {/* Top Special Slots: Aura/Stance + Exilus */}
+          <div className="grid grid-cols-2 gap-2.5">
+            {showAuraOrStance && (
+              <div className="rounded-xl border border-border bg-card p-2.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-bold text-orokin">
+                    {itemKind === 'warframe' ? (lang === 'zh' ? '光環槽 Aura' : 'Aura') : (lang === 'zh' ? '架式槽 Stance' : 'Stance')}
+                  </span>
+                  <span className="font-mono text-success">
+                    +{capacity.auraBonus}
+                    {auraPolOverride ? ` (${POLARITY_LABELS[auraPolOverride].symbol})` : ''}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setModPickerTarget({ type: itemKind === 'warframe' ? 'aura' : 'stance' })}
+                  className="mt-1.5 flex w-full items-center justify-between rounded-lg border border-border/70 bg-surface px-2.5 py-2 text-left text-xs hover:border-orokin"
+                >
+                  <span className="truncate font-semibold text-ink">
+                    {auraOrStanceMod
+                      ? (lang === 'zh' ? auraOrStanceMod.nameZh : auraOrStanceMod.nameEn)
+                      : (lang === 'zh' ? '點擊裝配...' : 'Tap to equip...')}
+                  </span>
+                  <Plus className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+
+            <div className="rounded-xl border border-border bg-card p-2.5">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-bold text-void">{lang === 'zh' ? '特殊功能槽 Exilus' : 'Exilus Slot'}</span>
+                <span className="font-mono text-ink-muted">-{capacity.exilusDrain}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModPickerTarget({ type: 'exilus' })}
+                className="mt-1.5 flex w-full items-center justify-between rounded-lg border border-border/70 bg-surface px-2.5 py-2 text-left text-xs hover:border-orokin"
+              >
+                <span className="truncate font-semibold text-ink">
+                  {exilusMod
+                    ? (lang === 'zh' ? exilusMod.nameZh : exilusMod.nameEn)
+                    : (lang === 'zh' ? '點擊裝配...' : 'Tap to equip...')}
+                </span>
+                <Plus className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          {/* 8 Main Mod Slots */}
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            {slotModIds.map((mId, idx) => {
+              const mod = mId ? modMap.get(mId) : null
+              const slotPol = slotPolarities[idx]
+              const drain = capacity.slotDrains[idx]
+              const isMatch = Boolean(mod && slotPol && (slotPol === 'universal' || mod.polarity === slotPol))
+              const isMismatch = Boolean(mod && slotPol && slotPol !== 'universal' && mod.polarity !== slotPol)
+
+              return (
+                <div
+                  key={idx}
+                  className={`flex flex-col justify-between rounded-xl border p-2.5 transition-colors ${
+                    mod ? 'border-orokin/50 bg-card' : 'border-border/70 bg-card/60'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <button
+                      type="button"
+                      onClick={() => cyclePolarity(idx)}
+                      title={lang === 'zh' ? '點擊切換槽位極化 (Forma)' : 'Cycle slot polarity (Forma)'}
+                      className="rounded border border-border bg-surface px-2 py-0.5 font-mono text-[11px] font-bold text-ink hover:border-orokin"
+                    >
+                      {slotPol ? POLARITY_LABELS[slotPol].symbol : '○'}
+                    </button>
+                    <span
+                      className={`font-mono text-xs font-bold ${
+                        isMatch ? 'text-success' : isMismatch ? 'text-danger' : 'text-ink-muted'
+                      }`}
+                    >
+                      {mod ? `-${drain}` : '—'}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setModPickerTarget({ type: 'normal', index: idx })}
+                    className="mt-2 flex min-h-[48px] w-full flex-col justify-center rounded-lg border border-border/60 bg-surface/80 px-2 py-1.5 text-left hover:border-orokin"
+                  >
+                    {mod ? (
+                      <>
+                        <span className="truncate text-xs font-bold text-ink">
+                          {lang === 'zh' ? mod.nameZh : mod.nameEn}
+                        </span>
+                        <span className="truncate text-[10px] text-ink-muted">
+                          {mod.nameZh !== mod.nameEn ? (lang === 'zh' ? mod.nameEn : mod.nameZh) : (mod.statsTextEn[0] ?? '')}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="flex items-center justify-center gap-1 text-[11px] text-ink-muted">
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{lang === 'zh' ? `槽位 ${idx + 1}` : `Slot ${idx + 1}`}</span>
+                      </span>
+                    )}
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+          <p className="text-[11px] text-ink-muted">
+            {lang === 'zh'
+              ? '操作提示：點擊卡片開啟底部 Mod 選擇器；點擊左上角極性符號（○ / V / D / —）可進行 Forma 極化試算。系統將依槽位順序自動合成複合元素。'
+              : 'Tip: Tap any card slot to pick a Mod; tap polarity symbol (○ / V / D / —) for Forma. Elements auto-combine in slot order.'}
+          </p>
+
+          {/* Arcane Slots */}
+          <div className={`grid gap-2.5 ${itemKind === 'warframe' ? 'grid-cols-2' : 'grid-cols-1 sm:grid-cols-2'}`}>
+            {(itemKind === 'warframe' ? [0, 1] : [0]).map((slotIdx) => {
+              const arcId = arcaneIds[slotIdx] ?? null
+              const arc = arcId ? CATALOG_ARCANES.find((a) => a.id === arcId) : null
+              return (
+                <div key={slotIdx} className="rounded-xl border border-border bg-card p-2.5">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-bold text-void">
+                      {lang === 'zh' ? `賦能槽 ${slotIdx + 1} (Arcane)` : `Arcane Slot ${slotIdx + 1}`}
+                    </span>
+                    {arc && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setArcaneIds((prev) => prev.map((a, i) => (i === slotIdx ? null : a)))
+                        }
+                        aria-label="Remove Arcane"
+                        className="text-ink-muted hover:text-danger"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setArcanePickerSlot(slotIdx)}
+                    className="mt-1.5 flex w-full items-center justify-between rounded-lg border border-border/70 bg-surface px-2.5 py-2 text-left text-xs hover:border-orokin"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate font-semibold text-ink">
+                        {arc
+                          ? pickText(arc.name, lang)
+                          : (lang === 'zh' ? '點擊裝配賦能...' : 'Tap to equip Arcane...')}
+                      </div>
+                      {arc && (
+                        <div className="truncate text-[10px] text-ink-muted">
+                          {pickText(arc.maxRankDesc, lang)}
+                        </div>
+                      )}
+                    </div>
+                    <Plus className="ml-2 h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* Live Stats Comparison Panel */}
+        <div className="lg:col-span-5 space-y-3">
+          <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="flex items-center gap-1.5 text-sm font-bold text-orokin-bright">
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                <span>{lang === 'zh' ? '即時配卡數值試算' : 'Live Calculated Stats'}</span>
+              </h3>
+            </div>
+
+            {selectedWarframe && wfBaseStats && wfModdedStats && (
+              <div className="space-y-2 text-xs">
+                {[
+                  { label: lang === 'zh' ? '生命值 Health' : 'Health', base: wfBaseStats.health, mod: wfModdedStats.health },
+                  { label: lang === 'zh' ? '護盾 Shield' : 'Shield', base: wfBaseStats.shield, mod: wfModdedStats.shield },
+                  { label: lang === 'zh' ? '護甲 Armor' : 'Armor', base: wfBaseStats.armor, mod: wfModdedStats.armor, suffix: ` (${wfModdedStats.armorDrPercent}% DR)` },
+                  { label: lang === 'zh' ? '有效生命 EHP' : 'Effective HP', base: wfBaseStats.effectiveHp, mod: wfModdedStats.effectiveHp },
+                  { label: lang === 'zh' ? '能量上限 Energy' : 'Energy', base: wfBaseStats.energy, mod: wfModdedStats.energy },
+                  { label: lang === 'zh' ? '技能強度 Strength' : 'Strength', base: wfBaseStats.abilityStrength, mod: wfModdedStats.abilityStrength, unit: '%' },
+                  { label: lang === 'zh' ? '技能持續 Duration' : 'Duration', base: wfBaseStats.abilityDuration, mod: wfModdedStats.abilityDuration, unit: '%' },
+                  { label: lang === 'zh' ? '技能效率 Efficiency' : 'Efficiency', base: wfBaseStats.abilityEfficiency, mod: wfModdedStats.abilityEfficiency, unit: '%' },
+                  { label: lang === 'zh' ? '技能範圍 Range' : 'Range', base: wfBaseStats.abilityRange, mod: wfModdedStats.abilityRange, unit: '%' },
+                ].map((row) => {
+                  const diff = row.mod - row.base
+                  return (
+                    <div key={row.label} className="flex items-center justify-between border-b border-border/40 pb-1.5">
+                      <span className="text-ink-muted">{row.label}</span>
+                      <div className="font-mono font-semibold text-ink">
+                        <span>{row.mod}{row.unit ?? ''}{row.suffix ?? ''}</span>
+                        {diff !== 0 && (
+                          <span className={`ml-2 text-[11px] ${diff > 0 ? 'text-success' : 'text-danger'}`}>
+                            ({diff > 0 ? '+' : ''}{diff}{row.unit ?? ''})
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+
+            {selectedWeapon && wpBaseStats && wpModdedStats && (
+              <div className="space-y-2 text-xs">
+                {[
+                  { label: lang === 'zh' ? '單發總傷害 Total DMG' : 'Total Damage', base: wpBaseStats.totalDamagePerShot, mod: wpModdedStats.totalDamagePerShot },
+                  { label: lang === 'zh' ? '多重射擊 Multishot' : 'Multishot', base: wpBaseStats.multishot, mod: wpModdedStats.multishot },
+                  { label: lang === 'zh' ? '暴擊率 Crit Chance' : 'Crit Chance', base: Math.round(wpBaseStats.critChance * 1000) / 10, mod: Math.round(wpModdedStats.critChance * 1000) / 10, unit: '%' },
+                  { label: lang === 'zh' ? '暴擊倍率 Crit Mult' : 'Crit Multiplier', base: wpBaseStats.critMultiplier, mod: wpModdedStats.critMultiplier, unit: 'x' },
+                  { label: lang === 'zh' ? '觸發機率 Status' : 'Status Chance', base: Math.round(wpBaseStats.statusChance * 1000) / 10, mod: Math.round(wpModdedStats.statusChance * 1000) / 10, unit: '%' },
+                  { label: lang === 'zh' ? '射速 / 攻速 Rate' : 'Fire Rate', base: wpBaseStats.fireRate, mod: wpModdedStats.fireRate },
+                  { label: lang === 'zh' ? '爆發秒傷 Burst DPS' : 'Burst DPS', base: wpBaseStats.burstDps, mod: wpModdedStats.burstDps, highlight: true },
+                  { label: lang === 'zh' ? '持續秒傷 Sustained DPS' : 'Sustained DPS', base: wpBaseStats.sustainedDps, mod: wpModdedStats.sustainedDps, highlight: true },
+                ].map((row) => {
+                  const diff = Math.round((row.mod - row.base) * 10) / 10
+                  return (
+                    <div key={row.label} className="flex items-center justify-between border-b border-border/40 pb-1.5">
+                      <span className={row.highlight ? 'font-bold text-ink' : 'text-ink-muted'}>{row.label}</span>
+                      <div className={`font-mono font-semibold ${row.highlight ? 'text-orokin-bright' : 'text-ink'}`}>
+                        <span>{row.mod.toLocaleString()}{row.unit ?? ''}</span>
+                        {diff !== 0 && (
+                          <span className={`ml-2 text-[11px] ${diff > 0 ? 'text-success' : 'text-danger'}`}>
+                            ({diff > 0 ? '+' : ''}{diff.toLocaleString()}{row.unit ?? ''})
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+
+                {/* Auto-Combined Elemental Breakdown */}
+                <div className="pt-2 border-t border-border/40 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] text-ink-muted">
+                    <span>{lang === 'zh' ? '自動合成傷害分布 (依槽位順序)' : 'Auto-Combined Damage (Slot Order)'}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {wpModdedStats.combinedElements.map((el) => (
+                      <span
+                        key={el.id}
+                        className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
+                          el.isCombined
+                            ? 'border-orokin/50 bg-orokin/10 text-orokin-bright'
+                            : 'border-border bg-surface text-void'
+                        }`}
+                      >
+                        {lang === 'zh' ? el.zh : el.en}: {el.amount}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Save & Share Actions */}
+            <div className="flex flex-wrap gap-2 pt-2">
+              <button
+                type="button"
+                onClick={handleSaveBuild}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-orokin px-3 py-2 text-xs font-semibold text-on-orokin hover:bg-orokin-bright"
+              >
+                {savedNotice ? <Check className="h-4 w-4" aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />}
+                <span>
+                  {savedNotice
+                    ? (lang === 'zh' ? '已存至我的配卡!' : 'Saved!')
+                    : pickText(UI_STRINGS.actions.saveBuild, lang)}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleShareUrl}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-orokin"
+              >
+                {copiedShare ? <Check className="h-4 w-4 text-success" aria-hidden="true" /> : <Share2 className="h-4 w-4 text-void" aria-hidden="true" />}
+                <span>
+                  {copiedShare
+                    ? (lang === 'zh' ? '已複製網址!' : 'Link Copied!')
+                    : pickText(UI_STRINGS.actions.shareLink, lang)}
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Item Picker Dialog */}
+      <ModalDialog
+        open={itemPickerOpen}
+        onClose={() => setItemPickerOpen(false)}
+        title={lang === 'zh' ? '選擇戰甲或武器圖鑑' : 'Select Warframe or Weapon'}
+        variant="sheet"
+        maxWidthClass="max-w-2xl"
+      >
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-1.5">
+            {(['warframe', 'Primary', 'Secondary', 'Melee'] as const).map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setItemPickerFilter(cat)}
+                className={`rounded-xl border px-3 py-1.5 text-xs font-semibold ${
+                  itemPickerFilter === cat
+                    ? 'border-orokin bg-orokin text-on-orokin'
+                    : 'border-border bg-card text-ink-muted'
+                }`}
+              >
+                {cat === 'warframe' ? (lang === 'zh' ? '戰甲' : 'Warframes') : cat}
+              </button>
+            ))}
+          </div>
+
+          <input
+            type="search"
+            autoFocus
+            value={itemPickerSearch}
+            onChange={(e) => setItemPickerSearch(e.target.value)}
+            placeholder={lang === 'zh' ? '搜尋中英文名稱或俗稱（如：Wisp / 花甲 / Torid / 托里德）' : 'Search name or alias...'}
+            className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-orokin focus:outline-none"
+          />
+
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {pickerItems.map((it) => (
+              <button
+                key={it.id}
+                type="button"
+                onClick={() =>
+                  selectNewItem(itemPickerFilter === 'warframe' ? 'warframe' : 'weapon', it.id)
+                }
+                className="flex items-center justify-between rounded-xl border border-border bg-card px-3 py-2.5 text-left hover:border-orokin hover:bg-card-hover"
+              >
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-bold text-ink">
+                    {lang === 'zh' ? it.nameZh : it.nameEn}
+                  </div>
+                  {it.nameZh !== it.nameEn && (
+                    <div className="truncate text-xs text-ink-muted">
+                      {lang === 'zh' ? it.nameEn : it.nameZh}
+                    </div>
+                  )}
+                </div>
+                <span className="shrink-0 font-mono text-[11px] text-orokin">
+                  {'health' in it ? `HP ${it.health}` : `DMG ${it.baseDamage}`}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </ModalDialog>
+
+      {/* Mod Picker Sheet */}
+      {modPickerTarget && (
+        <ModPickerDialog
+          open={Boolean(modPickerTarget)}
+          onClose={() => setModPickerTarget(null)}
+          itemKind={itemKind}
+          weaponCategory={selectedWeapon?.category}
+          weaponClass={selectedWeapon?.weaponClass}
+          slotMode={modPickerTarget.type}
+          allMods={mods}
+          equippedModIds={slotModIds}
+          currentModId={
+            modPickerTarget.type === 'normal'
+              ? slotModIds[modPickerTarget.index]
+              : modPickerTarget.type === 'exilus'
+                ? exilusId
+                : auraOrStanceId
+          }
+          onSelectMod={(newModId) => {
+            if (modPickerTarget.type === 'normal') {
+              const targetIdx = modPickerTarget.index
+              setSlotModIds((prev) => prev.map((m, i) => (i === targetIdx ? newModId : m)))
+            } else if (modPickerTarget.type === 'exilus') {
+              setExilusId(newModId)
+            } else {
+              setAuraOrStanceId(newModId)
+            }
+          }}
+        />
+      )}
+
+      {/* Arcane Picker Sheet */}
+      {arcanePickerSlot !== null && (
+        <ModalDialog
+          open={arcanePickerSlot !== null}
+          onClose={() => setArcanePickerSlot(null)}
+          title={lang === 'zh' ? '選擇賦能 (Arcane)' : 'Select Arcane'}
+          subtitle={
+            lang === 'zh'
+              ? '搭配「實戰滿層」開關可試算滿層增益效果'
+              : 'Toggle "Max Stacks" above to preview full stack bonuses'
+          }
+          variant="sheet"
+          maxWidthClass="max-w-xl"
+        >
+          <div className="space-y-2">
+            {CATALOG_ARCANES.filter((a) =>
+              itemKind === 'warframe' ? a.kind === 'warframe' : a.kind === selectedWeapon?.category
+            ).map((arc) => {
+              const alreadyEquipped = arcaneIds.some((id, idx) => idx !== arcanePickerSlot && id === arc.id)
+              const selected = arcaneIds[arcanePickerSlot] === arc.id
+              return (
+                <button
+                  key={arc.id}
+                  type="button"
+                  disabled={alreadyEquipped}
+                  onClick={() => {
+                    const target = arcanePickerSlot
+                    setArcaneIds((prev) => prev.map((a, i) => (i === target ? arc.id : a)))
+                    setArcanePickerSlot(null)
+                  }}
+                  className={`flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left transition-colors ${
+                    alreadyEquipped
+                      ? 'cursor-not-allowed border-border/40 bg-surface/40 opacity-50'
+                      : selected
+                        ? 'border-orokin bg-orokin/10'
+                        : 'border-border bg-card hover:border-orokin'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-ink">
+                      {pickText(arc.name, lang)}{' '}
+                      <span className="text-xs font-normal text-ink-muted">
+                        · {lang === 'zh' ? arc.name.en : arc.name.zh}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 text-xs text-ink-muted">{pickText(arc.maxRankDesc, lang)}</div>
+                  </div>
+                  <span className="shrink-0 rounded-lg border border-border bg-surface px-2 py-0.5 text-[11px] font-semibold text-void">
+                    R5
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </ModalDialog>
+      )}
+    </div>
+  )
+}

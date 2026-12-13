@@ -1,0 +1,49 @@
+name: Weekly Catalog & Market Sync
+
+on:
+  schedule:
+    - cron: '0 4 * * 1' # Every Monday at 04:00 UTC (12:00 UTC+8)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Rebuild Warframe bilingual catalog
+        run: uv run scripts/build_catalog.py
+
+      - name: Refresh warframe.market price snapshot
+        run: uv run scripts/fetch_market.py
+
+      - name: Setup Node.js & verify build
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install & verify tests + production build
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: Commit updated data snapshots if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/data/generated/
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(data): weekly catalog & warframe.market price sync"
+            git push
+          else
+            echo "No catalog or market changes detected."
+          fi

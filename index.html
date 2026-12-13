@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <script>
+      try {
+        var savedTheme = localStorage.getItem('tenno_hub_theme') || 'dark';
+        var resolved = savedTheme === 'system'
+          ? (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+          : savedTheme;
+        document.querySelector('meta[name="color-scheme"]').content = resolved;
+        document.documentElement.dataset.theme = resolved;
+      } catch (e) {}
+    </script>
+    <meta name="theme-color" content="#090d16" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="apple-touch-icon" href="./icon.svg" />
+    <title>Tenno Tactical Hub | Warframe 中英雙語實戰攻略</title>
+  </head>
+  <body class="bg-surface text-ink antialiased selection:bg-orokin/30 selection:text-orokin-bright">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

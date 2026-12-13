@@ -1,0 +1,120 @@
+import type { RoadmapStage } from '../../types/warframe'
+
+export const PROGRESSION_ROADMAP: RoadmapStage[] = [
+  {
+    id: 'stage-1-awakening',
+    title: { zh: '階段一：星圖啟程與基礎戰力（MR 0-5）', en: 'Stage 1: Star Chart Awakening (MR 0-5)' },
+    subtitle: { zh: '優先推圖開接合點，別急著在平原卡關', en: 'Focus on Star Chart Junctions before grinding Open Worlds' },
+    items: [
+      {
+        id: 'rm-rhino-xoris',
+        stageId: 'stage-1-awakening',
+        title: { zh: '取得第一隻開荒神器 Rhino ＋ 驅魔之刃（Xoris）', en: 'Craft Rhino & Complete Deadlock Protocol (Xoris)' },
+        unlocks: { zh: '金星 Fossa 刷 Rhino；《僵局協議》解鎖開荒神武 Xoris', en: 'Unlocks easy survivability + top-tier exploding glaive' },
+        tip: { zh: '用商城信用點買藍圖即可！不要用初始 50 白金買資源或加速器，全留著買「戰甲欄位」與「武器欄位」。', en: 'Save starting 50 Platinum strictly for Warframe & Weapon slots!' },
+        targetStage: 'early',
+      },
+      {
+        id: 'rm-second-dream',
+        stageId: 'stage-1-awakening',
+        title: { zh: '推進主線至海王星《第二場夢》與《內戰》', en: 'Clear The Second Dream & The War Within' },
+        unlocks: { zh: '解鎖指揮官（Operator）、專精系統、赤毒虹吸與紫卡', en: 'Unlocks Operator mode, Focus schools, Sorties & Rivens' },
+        tip: { zh: '專精推薦首選「Zenurik（Z 專）」回藍，或後期轉「Madurai」打王增傷。', en: 'Pick Zenurik first for free passive energy regen.' },
+        targetStage: 'early',
+      },
+      {
+        id: 'rm-corrupted-mods',
+        stageId: 'stage-1-awakening',
+        title: { zh: '火衛二刷齊核心「腐敗卡」（4K龍門卡）', en: 'Farm Corrupted Mods on Deimos (Orokin Vaults)' },
+        unlocks: { zh: '盲怒、瞬時堅毅、過度延展、心智偏狹、彈指瞬技、關鍵延遲', en: 'Blind Rage, Transient Fortitude, Overextended, Narrow Minded, Fleeting Expertise' },
+        tip: { zh: '氏族道場「奧羅金實驗室」買四把龍鑰全帶在裝備欄，去火衛二 Horend 捕捉開門。', en: 'Craft all 4 Dragon Keys from Clan Dojo and run Deimos Capture (Horend).' },
+        targetStage: 'early',
+      },
+    ],
+  },
+  {
+    id: 'stage-2-midgame',
+    title: { zh: '階段二：主線飛躍與關鍵系統解鎖（MR 6-11）', en: 'Stage 2: Core Quests & System Unlocks (MR 6-11)' },
+    subtitle: { zh: '拿取全遊戲最強免費武器與系統改造能力', en: 'Unlock game-changing free gear and Helminth' },
+    items: [
+      {
+        id: 'rm-sacrifice-new-war',
+        stageId: 'stage-2-midgame',
+        title: { zh: '完成《犧牲》與《新世之戰》（The New War）', en: 'Complete The Sacrifice & The New War' },
+        unlocks: { zh: 'Excalibur Umbra + 暗影三卡 + Nataruk 神弓 + 解鎖扎日曼', en: 'Free Umbra Mods, Nataruk Bow, Archon Hunts & Zariman' },
+        tip: { zh: '《新世之戰》前建議先稍微強化航道星艦（裝氏族 MK3 部件）與配置基礎 1-1-1 指揮官增幅器。', en: 'Grab Sigma MK III Railjack parts from Clan Dojo before starting The New War.' },
+        targetStage: 'mid',
+      },
+      {
+        id: 'rm-helminth',
+        stageId: 'stage-2-midgame',
+        title: { zh: '火衛二 3 級聲望購買「Helminth 模組」（大嘴餵食系統）', en: 'Unlock Helminth Segment (Deimos Rank 3)' },
+        unlocks: { zh: '可將 Rhino 吼叫（Roar）、Sevagoth 幽暗（Gloom）等技能移植給任意戰甲', en: 'Subsume Roar, Nourish, Gloom, Pillage onto any Warframe' },
+        tip: { zh: '推薦優先餵食：Rhino (Roar)、Grendel (Nourish)、Hildryn (Pillage)、Wisp (Breach Surge)。', en: 'Priority subsume frames: Rhino, Grendel, Hildryn, Nekros/Protea.' },
+        targetStage: 'mid',
+      },
+      {
+        id: 'rm-zariman-incarnon',
+        stageId: 'stage-2-midgame',
+        title: { zh: '扎日曼解鎖 Laetum / Phenmor 與實驗室（牆中低語）', en: 'Unlock Zariman Incarnons (Laetum) & Whispers in the Walls' },
+        unlocks: { zh: 'Laetum（全遊戲最強副手之一）、火衛二衰退室（Netracells）週常', en: 'Laetum Incarnon, Albrecht Labs, Netracells & Melee Arcanes' },
+        tip: { zh: 'Laetum 在卡瓦萊羅（Cavalero）聲望即可直接換藍圖，無須等待鋼韌迴廊輪替！', en: 'Laetum & Phenmor blueprints are always available directly from Cavalero on the Zariman!' },
+        targetStage: 'mid',
+      },
+    ],
+  },
+  {
+    id: 'stage-3-arbitration',
+    title: { zh: '階段三：仲裁鍍金卡與破關前哨（鋼韌敲門磚）', en: 'Stage 3: Arbitrations & Galvanized Mods' },
+    subtitle: { zh: '戰力質變關鍵！沒有鍍金卡別硬打鋼韌', en: 'The biggest power spike before entering Steel Path' },
+    items: [
+      {
+        id: 'rm-unlock-arb',
+        stageId: 'stage-3-arbitration',
+        title: { zh: '完成主線前提並解鎖「仲裁（Arbitrations）」', en: 'Unlock Arbitrations (Vitus Essence)' },
+        unlocks: { zh: '鍍金槍膛（Galvanized Chamber/Diffusion）、鍍金觸發、適應、翻滾防護', en: 'Galvanized Multishot & Status mods + Adaptation + Rolling Guard' },
+        tip: { zh: '只要完成所有「接合點（Junctions）」且打通主線星圖對應門檻即可在警報頁看到仲裁！先換鍍金多重與鍍金觸發！', en: 'Buy Galvanized Chamber/Hell/Diffusion & Galvanized Aptitude/Savvy/Shot first.' },
+        targetStage: 'mid',
+      },
+      {
+        id: 'rm-weapon-arcanes',
+        stageId: 'stage-3-arbitration',
+        title: { zh: '取得主要／次要賦能槽轉接器與基礎賦能（死首／無情）', en: 'Equip Primary/Secondary Merciless & Deadhead Arcanes' },
+        unlocks: { zh: '滿級 +360% 傷害（可替代膛線／黃蜂蜇刺節省卡槽）', en: '+360% base damage from Steel Path Acolytes' },
+        tip: { zh: '玩家交易市場一張滿級「主要・無情」僅約 10-15 白金，開荒鋼韌直接買一組性價比極高！', en: 'Primary Merciless R5 is very cheap on warframe.market (~10-15p) and transforms steel path DPS.' },
+        targetStage: 'mid',
+      },
+    ],
+  },
+  {
+    id: 'stage-4-steel-path',
+    title: { zh: '階段四：鋼韌之道畢業與靈化進化（Steel Path Endgame）', en: 'Stage 4: Steel Path & Incarnon Genesis' },
+    subtitle: { zh: '邁向無盡迴廊、執政官獵殺與 Deep Archimedea', en: 'Incarnon Genesis, Archon Shards, and Deep Archimedea' },
+    items: [
+      {
+        id: 'rm-unlock-sp',
+        stageId: 'stage-4-steel-path',
+        title: { zh: '全星圖普通節點通關 → 對話 Teshin 開啟「鋼韌之道」', en: 'Complete Star Chart -> Unlock Steel Path (Teshin)' },
+        unlocks: { zh: '全地圖 +100% 資源與 Mod 掉落加成、鋼韌雙衍王境靈化迴廊', en: '+100% Resource/Mod Drop Chance & Steel Path Duviri Circuit' },
+        tip: { zh: '星圖星點只要差哪一顆，去中繼站找「仲裁六人組旁 NPC」他會直接告訴你缺哪幾張圖！', en: 'Talk to the Arbiters of Hexis Arbitrations vendor in any Relay to see exact missing nodes!' },
+        targetStage: 'steel_path',
+      },
+      {
+        id: 'rm-incarnon-circuit',
+        stageId: 'stage-4-steel-path',
+        title: { zh: '每週「鋼韌無盡迴廊」取得頂級靈化轉接器', en: 'Weekly Steel Path Circuit Incarnon Adapters' },
+        unlocks: { zh: '托里德（Torid）、伯斯頓（Burston）、拉特昂、憎恨、雙子毒囊靈化', en: 'Torid, Burston, Latron, Dual Toxocyst, Hate Incarnon Adapters' },
+        tip: { zh: 'Torid 靈化只需打身體就能充能，射出連鎖腐蝕毒雷射，公認遊戲最無腦清圖神武！', en: 'Torid Incarnon charges on body shots and chains beams across entire rooms.' },
+        targetStage: 'steel_path',
+      },
+      {
+        id: 'rm-archon-shards',
+        stageId: 'stage-4-steel-path',
+        title: { zh: '每週執政官獵殺 ＋ 衰退室（Netracells）刷執政官源力石', en: 'Weekly Archon Hunt + 5x Netracells / Deep Archimedea' },
+        unlocks: { zh: '紅／藍／黃／紫／綠／橙「Tau 鑄造源力石」與近戰神賦能（近戰影響等）', en: 'Tauforged Archon Shards + Melee Influence Arcane' },
+        tip: { zh: '2 顆綠石讓「腐蝕」疊到 14 層實現 100% 全剝甲；黃石可補齊初始能量或施法速度省下天賦卡槽。', en: '2 Emerald Shards = 100% Corrosive armor strip; Amber Shards replace Natural Talent.' },
+        targetStage: 'steel_path',
+      },
+    ],
+  },
+]

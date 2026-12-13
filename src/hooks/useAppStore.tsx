@@ -1,0 +1,407 @@
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import type {
+  BuildsSubMode,
+  FarmingTodoItem,
+  GuidesSubTab,
+  Language,
+  MainTab,
+  PlayerStateFilter,
+  PresetBuild,
+  PresetBuildVariant,
+  ResourceGuide,
+  SavedBuild,
+  ThemeMode,
+  ToolsSubTab,
+} from '../types/warframe'
+import { decodeBuildFromParam } from '../utils/shareCodec'
+import { decodeSyncPayload, mergeUserData, type UserSyncState } from '../utils/syncCodec'
+
+const STORAGE_KEYS = {
+  lang: 'tenno_hub_lang',
+  theme: 'tenno_hub_theme',
+  filter: 'tenno_hub_filter',
+  farming: 'tenno_hub_farming',
+  bookmarks: 'tenno_hub_bookmarks',
+  roadmap: 'tenno_hub_roadmap',
+  builds: 'tenno_hub_builds',
+}
+
+function readJsonStorage<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key)
+    if (!raw) return fallback
+    return JSON.parse(raw) as T
+  } catch {
+    return fallback
+  }
+}
+
+export interface SimulatorDraft {
+  itemId: string
+  itemKind: 'warframe' | 'weapon'
+  name: string
+  hasPotato: boolean
+  auraOrStanceId: string | null
+  exilusId: string | null
+  slotModIds: (string | null)[]
+  slotPolarities: (SavedBuild['slotPolarities'][number])[]
+  arcaneIds?: (string | null)[]
+  maxStacks?: boolean
+}
+
+interface AppStoreContextValue {
+  lang: Language
+  setLang: (lang: Language) => void
+  theme: ThemeMode
+  toggleTheme: () => void
+  activeTab: MainTab
+  setActiveTab: (tab: MainTab) => void
+  guidesSubTab: GuidesSubTab
+  setGuidesSubTab: (sub: GuidesSubTab) => void
+  buildsMode: BuildsSubMode
+  setBuildsMode: (mode: BuildsSubMode) => void
+  toolsSubTab: ToolsSubTab
+  setToolsSubTab: (sub: ToolsSubTab) => void
+  focusedId: string | null
+  setFocusedId: (id: string | null) => void
+  playerFilter: PlayerStateFilter
+  setPlayerFilter: (next: PlayerStateFilter) => void
+  farmingList: FarmingTodoItem[]
+  addResourceToFarm: (res: ResourceGuide) => void
+  updateFarmCount: (id: string, delta: number) => void
+  toggleFarmDone: (id: string) => void
+  removeFarmItem: (id: string) => void
+  bookmarkedIds: string[]
+  toggleBookmark: (id: string) => void
+  completedRoadmapIds: string[]
+  toggleRoadmapItem: (id: string) => void
+  savedBuilds: SavedBuild[]
+  saveCustomBuild: (build: Omit<SavedBuild, 'id' | 'updatedAt'>) => void
+  deleteSavedBuild: (id: string) => void
+  simulatorDraft: SimulatorDraft | null
+  setSimulatorDraft: (draft: SimulatorDraft | null) => void
+  openPresetInSimulator: (preset: PresetBuild, variant: PresetBuildVariant) => void
+  openSavedBuildInSimulator: (build: SavedBuild) => void
+  pendingIncomingSync: UserSyncState | null
+  confirmIncomingSync: (mode: 'merge' | 'overwrite') => void
+  dismissIncomingSync: () => void
+  exportSyncState: () => UserSyncState
+  applyImportedSync: (incoming: UserSyncState, mode: 'merge' | 'overwrite') => void
+  isSearchOpen: boolean
+  setSearchOpen: (open: boolean) => void
+}
+
+const AppStoreContext = createContext<AppStoreContextValue | null>(null)
+
+export function AppStoreProvider({ children }: { children: ReactNode }) {
+  const [lang, setLangState] = useState<Language>(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.lang) === 'en' ? 'en' : 'zh'
+    } catch {
+      return 'zh'
+    }
+  })
+
+  const [theme, setThemeState] = useState<ThemeMode>(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.theme) === 'light' ? 'light' : 'dark'
+    } catch {
+      return 'dark'
+    }
+  })
+
+  const [activeTab, setActiveTab] = useState<MainTab>('hub')
+  const [guidesSubTab, setGuidesSubTab] = useState<GuidesSubTab>('resources')
+  const [buildsMode, setBuildsMode] = useState<BuildsSubMode>('curated')
+  const [toolsSubTab, setToolsSubTab] = useState<ToolsSubTab>('elements')
+  const [focusedId, setFocusedId] = useState<string | null>(null)
+  const [isSearchOpen, setSearchOpen] = useState(false)
+
+  const [playerFilter, setPlayerFilterState] = useState<PlayerStateFilter>(() =>
+    readJsonStorage(STORAGE_KEYS.filter, { stage: 'early', party: 'solo', hasLootFrame: false })
+  )
+  const [farmingList, setFarmingList] = useState<FarmingTodoItem[]>(() =>
+    readJsonStorage(STORAGE_KEYS.farming, [])
+  )
+  const [bookmarkedIds, setBookmarkedIds] = useState<string[]>(() =>
+    readJsonStorage(STORAGE_KEYS.bookmarks, [])
+  )
+  const [completedRoadmapIds, setCompletedRoadmapIds] = useState<string[]>(() =>
+    readJsonStorage(STORAGE_KEYS.roadmap, [])
+  )
+  const [savedBuilds, setSavedBuilds] = useState<SavedBuild[]>(() =>
+    readJsonStorage(STORAGE_KEYS.builds, [])
+  )
+
+  const [simulatorDraft, setSimulatorDraft] = useState<SimulatorDraft | null>(null)
+  const [pendingIncomingSync, setPendingIncomingSync] = useState<UserSyncState | null>(null)
+
+  const setLang = useCallback((next: Language) => {
+    setLangState(next)
+    try {
+      localStorage.setItem(STORAGE_KEYS.lang, next)
+    } catch {}
+  }, [])
+
+  const applyThemeMeta = useCallback((next: ThemeMode) => {
+    document.documentElement.dataset.theme = next
+    const meta = document.querySelector('meta[name="color-scheme"]')
+    if (meta) meta.setAttribute('content', next)
+    try {
+      localStorage.setItem(STORAGE_KEYS.theme, next)
+    } catch {}
+  }, [])
+
+  const toggleTheme = useCallback(() => {
+    setThemeState((prev) => {
+      const next: ThemeMode = prev === 'dark' ? 'light' : 'dark'
+      applyThemeMeta(next)
+      return next
+    })
+  }, [applyThemeMeta])
+
+  useEffect(() => {
+    applyThemeMeta(theme)
+  }, [theme, applyThemeMeta])
+
+  // Persist localStorage slices
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.filter, JSON.stringify(playerFilter))
+      localStorage.setItem(STORAGE_KEYS.farming, JSON.stringify(farmingList))
+      localStorage.setItem(STORAGE_KEYS.bookmarks, JSON.stringify(bookmarkedIds))
+      localStorage.setItem(STORAGE_KEYS.roadmap, JSON.stringify(completedRoadmapIds))
+      localStorage.setItem(STORAGE_KEYS.builds, JSON.stringify(savedBuilds))
+    } catch {}
+  }, [playerFilter, farmingList, bookmarkedIds, completedRoadmapIds, savedBuilds])
+
+  // Parse URL params (?build= or ?sync=) on mount + Ctrl/Cmd+K listener
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const buildParam = params.get('build')
+    if (buildParam) {
+      const decoded = decodeBuildFromParam(buildParam)
+      if (decoded) {
+        setSimulatorDraft(decoded)
+        setActiveTab('builds')
+        setBuildsMode('simulator')
+      }
+      window.history.replaceState({}, '', window.location.pathname)
+    }
+
+    const syncParam = params.get('sync')
+    if (syncParam) {
+      const decodedSync = decodeSyncPayload(syncParam)
+      if (decodedSync) {
+        setPendingIncomingSync(decodedSync)
+      }
+      window.history.replaceState({}, '', window.location.pathname)
+    }
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setSearchOpen((prev) => !prev)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  const setPlayerFilter = useCallback((next: PlayerStateFilter) => {
+    setPlayerFilterState(next)
+  }, [])
+
+  const addResourceToFarm = useCallback((res: ResourceGuide) => {
+    setFarmingList((prev) => {
+      if (prev.some((i) => i.id === res.id)) return prev
+      return [
+        ...prev,
+        {
+          id: res.id,
+          nameZh: res.name.zh,
+          nameEn: res.name.en,
+          current: 0,
+          target: res.defaultTarget,
+          done: false,
+        },
+      ]
+    })
+  }, [])
+
+  const updateFarmCount = useCallback((id: string, delta: number) => {
+    setFarmingList((prev) =>
+      prev.map((item) => {
+        if (item.id !== id) return item
+        const nextVal = Math.max(0, item.current + delta)
+        return { ...item, current: nextVal, done: nextVal >= item.target }
+      })
+    )
+  }, [])
+
+  const toggleFarmDone = useCallback((id: string) => {
+    setFarmingList((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, done: !item.done } : item))
+    )
+  }, [])
+
+  const removeFarmItem = useCallback((id: string) => {
+    setFarmingList((prev) => prev.filter((item) => item.id !== id))
+  }, [])
+
+  const toggleBookmark = useCallback((id: string) => {
+    setBookmarkedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    )
+  }, [])
+
+  const toggleRoadmapItem = useCallback((id: string) => {
+    setCompletedRoadmapIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    )
+  }, [])
+
+  const saveCustomBuild = useCallback((build: Omit<SavedBuild, 'id' | 'updatedAt'>) => {
+    setSavedBuilds((prev) => [
+      { ...build, id: `sb-${Date.now().toString(36)}`, updatedAt: Date.now() },
+      ...prev,
+    ])
+  }, [])
+
+  const deleteSavedBuild = useCallback((id: string) => {
+    setSavedBuilds((prev) => prev.filter((b) => b.id !== id))
+  }, [])
+
+  const openPresetInSimulator = useCallback(
+    (preset: PresetBuild, variant: PresetBuildVariant) => {
+      setSimulatorDraft({
+        itemId: preset.itemId,
+        itemKind: preset.itemKind,
+        name: `${lang === 'zh' ? preset.name.zh : preset.name.en} (${lang === 'zh' ? variant.label.zh : variant.label.en})`,
+        hasPotato: true,
+        auraOrStanceId: variant.auraOrStanceId,
+        exilusId: variant.exilusId,
+        slotModIds: Array.from({ length: 8 }, (_, idx) => variant.modIds[idx] ?? null),
+        slotPolarities: Array.from({ length: 8 }, () => null),
+      })
+      setActiveTab('builds')
+      setBuildsMode('simulator')
+    },
+    [lang]
+  )
+
+  const openSavedBuildInSimulator = useCallback((build: SavedBuild) => {
+    setSimulatorDraft({
+      itemId: build.itemId,
+      itemKind: build.itemKind,
+      name: build.name,
+      hasPotato: build.hasPotato,
+      auraOrStanceId: build.auraOrStanceId,
+      exilusId: build.exilusId,
+      slotModIds: build.slotModIds,
+      slotPolarities: build.slotPolarities,
+      arcaneIds: build.arcaneIds,
+      maxStacks: build.maxStacks,
+    })
+    setActiveTab('builds')
+    setBuildsMode('simulator')
+  }, [])
+
+  const exportSyncState = useCallback(
+    (): UserSyncState => ({
+      v: 1,
+      lang,
+      theme,
+      playerFilter,
+      farmingList,
+      bookmarkedIds,
+      completedRoadmapIds,
+      savedBuilds,
+    }),
+    [lang, theme, playerFilter, farmingList, bookmarkedIds, completedRoadmapIds, savedBuilds]
+  )
+
+  const applyImportedSync = useCallback(
+    (incoming: UserSyncState, mode: 'merge' | 'overwrite') => {
+      const merged = mergeUserData(exportSyncState(), incoming, mode)
+      setPlayerFilterState(merged.playerFilter)
+      setFarmingList(merged.farmingList)
+      setBookmarkedIds(merged.bookmarkedIds)
+      setCompletedRoadmapIds(merged.completedRoadmapIds)
+      setSavedBuilds(merged.savedBuilds)
+      if (mode === 'overwrite') {
+        setLang(merged.lang)
+        setThemeState(merged.theme)
+      }
+    },
+    [exportSyncState, setLang]
+  )
+
+  const confirmIncomingSync = useCallback(
+    (mode: 'merge' | 'overwrite') => {
+      if (!pendingIncomingSync) return
+      applyImportedSync(pendingIncomingSync, mode)
+      setPendingIncomingSync(null)
+      setActiveTab('my-tenno')
+    },
+    [pendingIncomingSync, applyImportedSync]
+  )
+
+  const dismissIncomingSync = useCallback(() => {
+    setPendingIncomingSync(null)
+  }, [])
+
+  return (
+    <AppStoreContext.Provider
+      value={{
+        lang,
+        setLang,
+        theme,
+        toggleTheme,
+        activeTab,
+        setActiveTab,
+        guidesSubTab,
+        setGuidesSubTab,
+        buildsMode,
+        setBuildsMode,
+        toolsSubTab,
+        setToolsSubTab,
+        focusedId,
+        setFocusedId,
+        playerFilter,
+        setPlayerFilter,
+        farmingList,
+        addResourceToFarm,
+        updateFarmCount,
+        toggleFarmDone,
+        removeFarmItem,
+        bookmarkedIds,
+        toggleBookmark,
+        completedRoadmapIds,
+        toggleRoadmapItem,
+        savedBuilds,
+        saveCustomBuild,
+        deleteSavedBuild,
+        simulatorDraft,
+        setSimulatorDraft,
+        openPresetInSimulator,
+        openSavedBuildInSimulator,
+        pendingIncomingSync,
+        confirmIncomingSync,
+        dismissIncomingSync,
+        exportSyncState,
+        applyImportedSync,
+        isSearchOpen,
+        setSearchOpen,
+      }}
+    >
+      {children}
+    </AppStoreContext.Provider>
+  )
+}
+
+export function useAppStore(): AppStoreContextValue {
+  const ctx = useContext(AppStoreContext)
+  if (!ctx) throw new Error('useAppStore must be used inside AppStoreProvider')
+  return ctx
+}
