@@ -21,6 +21,7 @@ export interface SharedBuildPayload {
   ms?: 0 | 1 // maxStacks
   rv?: CustomRivenConfig | null // custom riven
   sh?: (EquippedArchonShard | null)[] // archon shards
+  inc?: Record<string, string> // incarnon evolution selections
 }
 
 export function encodeBuildToParam(build: Omit<SavedBuild, 'id' | 'updatedAt'>): string {
@@ -39,6 +40,7 @@ export function encodeBuildToParam(build: Omit<SavedBuild, 'id' | 'updatedAt'>):
     ms: build.maxStacks ? 1 : 0,
     rv: build.riven ?? undefined,
     sh: build.archonShards ?? undefined,
+    inc: build.incarnonChoices && Object.keys(build.incarnonChoices).length > 0 ? build.incarnonChoices : undefined,
   }
   return compressToEncodedURIComponent(JSON.stringify(payload))
 }
@@ -67,6 +69,10 @@ export function decodeBuildFromParam(param: string): Omit<SavedBuild, 'id' | 'up
       maxStacks: parsed.ms === 1,
       riven: parsed.rv ?? null,
       archonShards: Array.isArray(parsed.sh) ? parsed.sh : undefined,
+      incarnonChoices:
+        parsed.inc && typeof parsed.inc === 'object' && !Array.isArray(parsed.inc)
+          ? parsed.inc
+          : undefined,
     }
   } catch {
     return null

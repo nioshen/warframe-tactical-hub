@@ -49,6 +49,7 @@ export interface SimulatorDraft {
   maxStacks?: boolean
   riven?: SavedBuild['riven']
   archonShards?: SavedBuild['archonShards']
+  incarnonChoices?: SavedBuild['incarnonChoices']
 }
 
 interface AppStoreContextValue {
@@ -306,6 +307,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       maxStacks: build.maxStacks,
       riven: build.riven,
       archonShards: build.archonShards,
+      incarnonChoices: build.incarnonChoices,
     })
     setActiveTab('builds')
     setBuildsMode('simulator')

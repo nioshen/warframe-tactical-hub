@@ -31,6 +31,7 @@ export const UI_STRINGS = {
   toolsSub: {
     elements: { zh: '元素克制速查', en: 'Elements & Damage' },
     worldstate: { zh: '即時世界狀態', en: 'Live Worldstate' },
+    weekly: { zh: '1999 & 週常速查', en: '1999 & Weekly' },
   },
   playerFilter: {
     title: { zh: '我的實戰進度篩選', en: 'My Tenno Context Filter' },

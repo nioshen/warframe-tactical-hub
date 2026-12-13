@@ -3,7 +3,7 @@ export type ThemeMode = 'dark' | 'light'
 export type MainTab = 'hub' | 'guides' | 'builds' | 'tools' | 'my-tenno'
 export type GuidesSubTab = 'resources' | 'bosses' | 'relics'
 export type BuildsSubMode = 'curated' | 'simulator'
-export type ToolsSubTab = 'elements' | 'worldstate'
+export type ToolsSubTab = 'elements' | 'worldstate' | 'weekly'
 
 export type Polarity =
   | 'madurai'
@@ -313,6 +313,37 @@ export interface EquippedArchonShard {
   tauforged: boolean
 }
 
+export interface IncarnonBonusEffects {
+  flatBaseDamage?: number
+  flatCritChance?: number
+  flatCritMultiplier?: number
+  flatStatusChance?: number
+  multishot?: number
+  fireRate?: number
+  reloadSpeed?: number
+  nonCritDmgMult?: number
+  note?: BilingualText
+}
+
+export interface IncarnonEvolutionOption {
+  id: string
+  name: BilingualText
+  desc: BilingualText
+  effects: IncarnonBonusEffects
+}
+
+export interface IncarnonEvolutionTier {
+  tier: number // 2, 3, 4, or 5
+  label: BilingualText
+  options: IncarnonEvolutionOption[]
+}
+
+export interface IncarnonWeaponProfile {
+  weaponId: string
+  tiers: IncarnonEvolutionTier[]
+  defaultSelections: Record<string, string>
+}
+
 export interface SavedBuild {
   id: string
   name: string
@@ -328,6 +359,7 @@ export interface SavedBuild {
   maxStacks?: boolean
   riven?: CustomRivenConfig | null
   archonShards?: (EquippedArchonShard | null)[]
+  incarnonChoices?: Record<string, string>
   updatedAt: number
 }
 

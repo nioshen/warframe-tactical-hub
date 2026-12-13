@@ -1,3 +1,4 @@
+import { resolveIncarnonEffects } from '../data/curated/incarnons'
 import { resolveShardEffects } from '../data/curated/shards'
 import type {
   BilingualText,
@@ -216,6 +217,7 @@ export interface SimulatorOptions {
   maxStacks?: boolean
   riven?: CustomRivenConfig | null
   archonShards?: (EquippedArchonShard | null)[]
+  incarnonChoices?: Record<string, string>
 }
 
 export const GALVANIZED_STACK_BONUSES: Record<string, Record<string, number>> = {
@@ -364,6 +366,7 @@ export interface ModdedWeaponStats {
   sustainedDps: number
   elements: Record<string, number>
   combinedElements: CombinedElementEntry[]
+  incarnonNotes: BilingualText[]
 }
 
 export function calculateWeaponStats(
@@ -424,8 +427,19 @@ export function calculateWeaponStats(
     }
   }
 
+  const incarnon = options.incarnonChoices
+    ? resolveIncarnonEffects(weapon.id, options.incarnonChoices)
+    : null
+  if (incarnon) {
+    sum.multishot += incarnon.multishot
+    sum.fireRate += incarnon.fireRate
+    sum.reloadSpeed += incarnon.reloadSpeed
+  }
+
   const dmgMult = Math.max(0.1, 1 + sum.baseDamage + (weapon.category === 'Melee' ? sum.meleeDamage : 0))
-  const baseTotal = weapon.baseDamage * dmgMult
+  const effectiveBaseWeaponDmg = Math.max(1, weapon.baseDamage + (incarnon?.flatBaseDamage ?? 0))
+  const breakdownScale = weapon.baseDamage > 0 ? effectiveBaseWeaponDmg / weapon.baseDamage : 1
+  const baseTotal = effectiveBaseWeaponDmg * dmgMult
 
   // 1. Collect physical + innate non-primary elemental damages
   const rawElements: Record<string, number> = {}
@@ -437,7 +451,7 @@ export function calculateWeaponStats(
     if (elKey === 'impact') physicalMult += sum.impact
     if (elKey === 'puncture') physicalMult += sum.puncture
     if (elKey === 'slash') physicalMult += sum.slash
-    const scaled = val * dmgMult * Math.max(0, physicalMult)
+    const scaled = val * breakdownScale * dmgMult * Math.max(0, physicalMult)
     if ((PRIMARY_ELEMENTS as readonly string[]).includes(elKey)) {
       innatePrimaryTokens.push({ el: elKey as PrimaryElement, amount: scaled })
     } else {
@@ -557,12 +571,20 @@ export function calculateWeaponStats(
   const damagePerProjectile = baseTotal + extraElemDamage
   const totalDamagePerShot = Math.round(damagePerProjectile * multishot * 10) / 10
 
-  const critChance = Math.max(0, weapon.critChance * (1 + sum.critChance))
-  const critMultiplier = Math.max(1, weapon.critMultiplier * (1 + sum.critMultiplier))
-  const statusChance = Math.max(0, weapon.statusChance * (1 + sum.statusChance))
+  const baseCritChance = Math.max(0, weapon.critChance + (incarnon?.flatCritChance ?? 0))
+  const baseCritMult = Math.max(1, weapon.critMultiplier + (incarnon?.flatCritMultiplier ?? 0))
+  const baseStatusChance = Math.max(0, weapon.statusChance + (incarnon?.flatStatusChance ?? 0))
+
+  const critChance = Math.max(0, baseCritChance * (1 + sum.critChance))
+  const critMultiplier = Math.max(1, baseCritMult * (1 + sum.critMultiplier))
+  const statusChance = Math.max(0, baseStatusChance * (1 + sum.statusChance))
   const fireRate = Math.max(0.1, Math.round(weapon.fireRate * (1 + sum.fireRate) * 100) / 100)
 
-  const avgCritMult = 1 + critChance * (critMultiplier - 1)
+  const nonCritBonus = incarnon?.nonCritDmgMult ?? 0
+  const avgCritMult =
+    nonCritBonus > 0 && critChance < 1
+      ? (1 - critChance) * (1 + nonCritBonus) + critChance * critMultiplier
+      : 1 + critChance * (critMultiplier - 1)
   const burstDps = Math.round(totalDamagePerShot * avgCritMult * fireRate)
 
   let sustainedDps = burstDps
@@ -587,5 +609,6 @@ export function calculateWeaponStats(
     sustainedDps,
     elements,
     combinedElements,
+    incarnonNotes: incarnon?.notes ?? [],
   }
 }

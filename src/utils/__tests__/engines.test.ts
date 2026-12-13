@@ -4,7 +4,9 @@ import marketData from '../../data/generated/market.json'
 import warframesData from '../../data/generated/warframes.json'
 import weaponsData from '../../data/generated/weapons.json'
 import { CATALOG_ARCANES } from '../../data/curated/arcanes'
+import { INCARNON_PROFILES } from '../../data/curated/incarnons'
 import { PRESET_BUILDS } from '../../data/curated/presetBuilds'
+import { getCurrentWeeklyCycleKey } from '../../data/curated/weekly1999'
 import type { CatalogMod, CatalogWarframe, CatalogWeapon, MarketSnapshot } from '../../types/warframe'
 import { searchHub } from '../search'
 import { calcRelicRunOdds } from '../relicMath'
@@ -56,6 +58,10 @@ describe('Curated & Generated Data Integrity', () => {
         }
       }
     }
+
+    for (const profile of INCARNON_PROFILES) {
+      expect(wpIds.has(profile.weaponId), `Missing Incarnon weapon ${profile.weaponId}`).toBe(true)
+    }
   })
 })
 
@@ -72,6 +78,10 @@ describe('Cross-Language Search Engine', () => {
 
     const frameAlias = searchHub('貓甲', { warframes, weapons })
     expect(frameAlias.some((r) => r.targetId === 'build-khora-prime' || r.targetId === 'warframe:khora')).toBe(true)
+
+    expect(searchHub('1999').some((r) => r.toolsSubTab === 'weekly')).toBe(true)
+    expect(searchHub('六人組').some((r) => r.toolsSubTab === 'weekly')).toBe(true)
+    expect(searchHub('萬能裂縫').some((r) => r.toolsSubTab === 'weekly')).toBe(true)
   })
 })
 
@@ -202,6 +212,36 @@ describe('Build Simulator Engine', () => {
     expect(shardStats.armor).toBe(revenant.armor + 225)
     expect(shardStats.utilityNotes).toHaveLength(1)
   })
+
+  it('applies Incarnon flat base stats and Devouring Attrition non-crit multiplier', () => {
+    const torid = weapons.find((w) => w.id === 'torid')!
+    const baseTorid = calculateWeaponStats(torid, [])
+    const evoTorid = calculateWeaponStats(torid, [], {
+      incarnonChoices: { '2': 'torid-e2-mayhem', '3': 'torid-e3-volley', '4': 'torid-e4-edge' },
+    })
+    expect(evoTorid.totalDamagePerShot).toBeGreaterThan(baseTorid.totalDamagePerShot)
+    expect(evoTorid.critChance).toBeCloseTo(torid.critChance + 0.15, 4)
+    expect(evoTorid.statusChance).toBeCloseTo(torid.statusChance + 0.15, 4)
+
+    const phenmor = weapons.find((w) => w.id === 'phenmor')!
+    const noAttr = calculateWeaponStats(phenmor, [], {
+      incarnonChoices: { '2': 'phenmor-e2-rapid', '3': 'phenmor-e3-ready', '4': 'phenmor-e4-excess', '5': 'phenmor-e5-overwhelming' },
+    })
+    const withDevouring = calculateWeaponStats(phenmor, [], {
+      incarnonChoices: { '2': 'phenmor-e2-rapid', '3': 'phenmor-e3-ready', '4': 'phenmor-e4-excess', '5': 'phenmor-e5-devouring' },
+    })
+    expect(withDevouring.burstDps).toBeGreaterThan(noAttr.burstDps * 7)
+    expect(withDevouring.incarnonNotes.length).toBeGreaterThan(0)
+  })
+})
+
+describe('Weekly 1999 Reset Cycle', () => {
+  it('rolls over weekly cycle key at Monday 00:00 UTC', () => {
+    const beforeReset = getCurrentWeeklyCycleKey(new Date('2026-12-13T23:59:59Z'))
+    const afterReset = getCurrentWeeklyCycleKey(new Date('2026-12-14T00:00:00Z'))
+    expect(beforeReset).toBe('2026-12-07')
+    expect(afterReset).toBe('2026-12-14')
+  })
 })
 
 describe('Relic Odds Calculator', () => {
@@ -244,6 +284,7 @@ describe('Share & Sync Codecs', () => {
       maxStacks: true,
       riven: { enabled: true, stats: [{ key: 'critChance', percent: 150 }] },
       archonShards: [{ color: 'crimson', bonusId: 'str', tauforged: true }],
+      incarnonChoices: { '2': 'torid-e2-mayhem', '4': 'torid-e4-edge' },
     })
     const decoded = decodeBuildFromParam(encoded)
     expect(decoded).not.toBeNull()
@@ -254,6 +295,7 @@ describe('Share & Sync Codecs', () => {
     expect(decoded?.maxStacks).toBe(true)
     expect(decoded?.riven?.enabled).toBe(true)
     expect(decoded?.archonShards?.[0]?.tauforged).toBe(true)
+    expect(decoded?.incarnonChoices).toEqual({ '2': 'torid-e2-mayhem', '4': 'torid-e4-edge' })
   })
 
   it('encodes, decodes, and merges user sync payloads cleanly', () => {

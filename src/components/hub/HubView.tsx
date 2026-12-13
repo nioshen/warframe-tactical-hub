@@ -109,6 +109,7 @@ export function HubView({
     { label: lang === 'zh' ? 'Apollo 後紀' : 'Axi Apollo', action: () => { setActiveTab('guides'); setGuidesSubTab('relics'); setFocusedId('Axi') } },
     { label: 'Torid Incarnon', action: () => { setActiveTab('builds'); setBuildsMode('curated'); setFocusedId('build-torid-incarnon') } },
     { label: 'Revenant Prime', action: () => { setActiveTab('builds'); setBuildsMode('curated'); setFocusedId('build-revenant-prime') } },
+    { label: lang === 'zh' ? '1999 & 週常' : '1999 & Weekly', action: () => { setActiveTab('tools'); setToolsSubTab('weekly') } },
   ]
 
   return (

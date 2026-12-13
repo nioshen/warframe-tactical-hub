@@ -14,6 +14,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { CATALOG_ARCANES } from '../../data/curated/arcanes'
+import { getIncarnonProfile } from '../../data/curated/incarnons'
 import { getShardColorMeta } from '../../data/curated/shards'
 import { useAppStore } from '../../hooks/useAppStore'
 import { UI_STRINGS, pickText } from '../../i18n/translations'
@@ -60,6 +61,7 @@ export function BuildSimulatorPanel() {
   const [maxStacks, setMaxStacks] = useState<boolean>(true)
   const [riven, setRiven] = useState<CustomRivenConfig>({ enabled: false, stats: [] })
   const [archonShards, setArchonShards] = useState<(EquippedArchonShard | null)[]>(Array(5).fill(null))
+  const [incarnonChoices, setIncarnonChoices] = useState<Record<string, string>>({})
   const [swapMode, setSwapMode] = useState(false)
   const [swapSourceIdx, setSwapSourceIdx] = useState<number | null>(null)
 
@@ -121,6 +123,10 @@ export function BuildSimulatorPanel() {
         ? simulatorDraft.archonShards
         : Array(5).fill(null)
     )
+    const draftIncarnon = simulatorDraft.itemKind === 'weapon'
+      ? (simulatorDraft.incarnonChoices ?? getIncarnonProfile(simulatorDraft.itemId)?.defaultSelections ?? {})
+      : {}
+    setIncarnonChoices(draftIncarnon)
     setSwapMode(false)
     setSwapSourceIdx(null)
 
@@ -193,6 +199,7 @@ export function BuildSimulatorPanel() {
     setArcaneIds(kind === 'warframe' ? [null, null] : [null])
     setRiven({ enabled: false, stats: [] })
     setArchonShards(Array(5).fill(null))
+    setIncarnonChoices(kind === 'weapon' ? (getIncarnonProfile(id)?.defaultSelections ?? {}) : {})
     setSwapMode(false)
     setSwapSourceIdx(null)
 
@@ -277,6 +284,11 @@ export function BuildSimulatorPanel() {
     [selectedWarframe, allStatsMods, equippedArcanes, maxStacks, archonShards]
   )
 
+  const activeIncarnonProfile = useMemo(
+    () => (itemKind === 'weapon' && selectedWeapon ? getIncarnonProfile(selectedWeapon.id) : undefined),
+    [itemKind, selectedWeapon]
+  )
+
   const wpBaseStats = useMemo(
     () => (selectedWeapon ? calculateWeaponStats(selectedWeapon, []) : null),
     [selectedWeapon]
@@ -288,9 +300,10 @@ export function BuildSimulatorPanel() {
             arcanes: equippedArcanes,
             maxStacks,
             riven,
+            incarnonChoices: activeIncarnonProfile ? incarnonChoices : undefined,
           })
         : null,
-    [selectedWeapon, allStatsMods, equippedArcanes, maxStacks, riven]
+    [selectedWeapon, allStatsMods, equippedArcanes, maxStacks, riven, activeIncarnonProfile, incarnonChoices]
   )
 
   const handleSlotTap = (idx: number) => {
@@ -342,6 +355,8 @@ export function BuildSimulatorPanel() {
       maxStacks,
       riven: riven.enabled ? riven : null,
       archonShards: itemKind === 'warframe' ? archonShards : undefined,
+      incarnonChoices:
+        itemKind === 'weapon' && activeIncarnonProfile ? incarnonChoices : undefined,
     })
     const url = `${window.location.origin}${window.location.pathname}?build=${param}`
     try {
@@ -366,6 +381,8 @@ export function BuildSimulatorPanel() {
       maxStacks,
       riven: riven.enabled ? riven : null,
       archonShards: itemKind === 'warframe' ? archonShards : undefined,
+      incarnonChoices:
+        itemKind === 'weapon' && activeIncarnonProfile ? incarnonChoices : undefined,
     })
     setSavedNotice(true)
     window.setTimeout(() => setSavedNotice(false), 2000)
@@ -491,6 +508,9 @@ export function BuildSimulatorPanel() {
                 setArcaneIds(itemKind === 'warframe' ? [null, null] : [null])
                 setRiven({ enabled: false, stats: [] })
                 setArchonShards(Array(5).fill(null))
+                setIncarnonChoices(
+                  itemKind === 'weapon' ? (getIncarnonProfile(itemId)?.defaultSelections ?? {}) : {}
+                )
               }}
               className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface px-3 py-2 text-xs text-ink-muted hover:text-ink"
             >
@@ -746,6 +766,65 @@ export function BuildSimulatorPanel() {
             )}
           </div>
 
+          {/* Incarnon Evolutions Panel (when supported weapon selected) */}
+          {itemKind === 'weapon' && activeIncarnonProfile && (
+            <div className="rounded-xl border border-orokin/40 bg-card p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="flex items-center gap-1.5 font-bold text-orokin-bright">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{lang === 'zh' ? '靈化進化階梯 (Incarnon Evolutions)' : 'Incarnon Evolutions'}</span>
+                </span>
+                <span className="text-[11px] text-ink-muted">
+                  {lang === 'zh' ? '基礎數值優先加成（Mod 前計算）' : 'Applied to base stats before Mods'}
+                </span>
+              </div>
+              <div className="space-y-2">
+                {activeIncarnonProfile.tiers.map((tier) => {
+                  const selectedOptId =
+                    incarnonChoices[String(tier.tier)] ??
+                    activeIncarnonProfile.defaultSelections[String(tier.tier)]
+                  const activeOpt = tier.options.find((o) => o.id === selectedOptId) ?? tier.options[0]
+                  return (
+                    <div key={tier.tier} className="rounded-lg border border-border/60 bg-surface/60 p-2 space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="text-[11px] font-bold text-void">
+                          {pickText(tier.label, lang)}
+                        </span>
+                        <div className="flex flex-wrap gap-1">
+                          {tier.options.map((opt) => {
+                            const isSelected = opt.id === selectedOptId
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() =>
+                                  setIncarnonChoices((prev) => ({
+                                    ...prev,
+                                    [String(tier.tier)]: opt.id,
+                                  }))
+                                }
+                                className={`rounded-lg border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                                  isSelected
+                                    ? 'border-orokin bg-orokin text-on-orokin font-semibold'
+                                    : 'border-border bg-card text-ink-muted hover:text-ink'
+                                }`}
+                              >
+                                {pickText(opt.name, lang)}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
+                      {activeOpt && (
+                        <p className="text-[11px] text-ink-muted">{pickText(activeOpt.desc, lang)}</p>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
           {/* 5-Slot Archon Shards Bar (Warframe only) */}
           {itemKind === 'warframe' && (
             <div className="rounded-xl border border-border bg-card p-3 space-y-2">
@@ -890,6 +969,19 @@ export function BuildSimulatorPanel() {
                     ))}
                   </div>
                 </div>
+
+                {wpModdedStats.incarnonNotes.length > 0 && (
+                  <div className="pt-1.5 flex flex-wrap gap-1.5">
+                    {wpModdedStats.incarnonNotes.map((note) => (
+                      <span
+                        key={note.en}
+                        className="rounded-md border border-void/40 bg-void/10 px-2 py-0.5 text-[11px] font-medium text-void"
+                      >
+                        {pickText(note, lang)}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 

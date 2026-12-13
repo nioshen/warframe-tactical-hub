@@ -115,6 +115,14 @@ export const PROGRESSION_ROADMAP: RoadmapStage[] = [
         tip: { zh: '2 顆綠石讓「腐蝕」疊到 14 層實現 100% 全剝甲；黃石可補齊初始能量或施法速度省下天賦卡槽。', en: '2 Emerald Shards = 100% Corrosive armor strip; Amber Shards replace Natural Talent.' },
         targetStage: 'steel_path',
       },
+      {
+        id: 'rm-1999-hex',
+        stageId: 'stage-4-steel-path',
+        title: { zh: '推進《Warframe：1999》霍瓦尼亞與六人組（The Hex）聲望', en: 'Advance Warframe: 1999 Höllvania & The Hex Syndicate' },
+        unlocks: { zh: 'Cyte-09、1999 強勢賦能、Coda 終戰武器、POM-2 日曆與時空科研 (ETA)', en: 'Cyte-09, 1999 Arcanes, Technocyte Coda weapons & POM-2 Calendar' },
+        tip: { zh: '記得每天在 POM-2 跟六人組聊 KIM 提升好感以免卡階級，每週清日曆拿源力石與萬能極性 Forma！', en: 'Chat on KIM daily to prevent rank-up blocks and clear the POM-2 Calendar each week.' },
+        targetStage: 'steel_path',
+      },
     ],
   },
 ]

@@ -12,7 +12,7 @@ import type {
   ToolsSubTab,
 } from '../types/warframe'
 
-export type SearchResultKind = 'resource' | 'boss' | 'relic' | 'preset' | 'element' | 'warframe' | 'weapon'
+export type SearchResultKind = 'resource' | 'boss' | 'relic' | 'preset' | 'element' | 'weekly' | 'warframe' | 'weapon'
 
 export interface SearchResult {
   id: string
@@ -193,6 +193,70 @@ export function searchHub(
         toolsSubTab: 'elements',
         targetId: fac.id,
         score: score + 4,
+      })
+    }
+  }
+
+  const weeklyEntries = [
+    {
+      id: 'weekly-1999-hex',
+      titleZh: '《1999》霍瓦尼亞 ＆ 六人組集團速查',
+      titleEn: 'Warframe: 1999 Höllvania & The Hex Guide',
+      subtitleZh: '工具 · 1999 賦能、Cyte-09、Coda 武器、Scaldra/Techrot 弱點',
+      subtitleEn: 'Tools · Hex Syndicate, Coda weapons, Scaldra/Techrot weaknesses',
+      fields: [
+        '1999',
+        '六人組',
+        '霍瓦尼亞',
+        'The Hex',
+        'Höllvania',
+        'Hollvania',
+        'Cyte-09',
+        'Coda',
+        'Scaldra',
+        'Techrot',
+        '熾蛇軍',
+        '科腐',
+        'POM-2',
+      ],
+    },
+    {
+      id: 'weekly-reset-omnia',
+      titleZh: '每週重置清單 ＆ 萬能虛空裂縫 (Omnia)',
+      titleEn: 'Weekly Reset Checklist & Omnia Fissures',
+      subtitleZh: '工具 · 執政官/無盡迴廊/衰退室打勾清單 ＋ 虛空連湧萬能裂縫',
+      subtitleEn: 'Tools · Weekly checklist (UTC Mon reset) & Omnia multi-farm nodes',
+      fields: [
+        '週常',
+        '每週重置',
+        'Weekly Reset',
+        '萬能裂縫',
+        'Omnia Fissure',
+        'Omnia',
+        '虛空連湧',
+        'Void Cascade',
+        'Iron Wake',
+        'Bird 3',
+        'Teshin',
+        'EDA',
+      ],
+    },
+  ]
+
+  for (const w of weeklyEntries) {
+    const score = scoreMatch(tokens, [w.titleZh, w.titleEn, ...w.fields])
+    if (score > 0) {
+      results.push({
+        id: `weekly:${w.id}`,
+        kind: 'weekly',
+        titleZh: w.titleZh,
+        titleEn: w.titleEn,
+        subtitleZh: w.subtitleZh,
+        subtitleEn: w.subtitleEn,
+        tab: 'tools',
+        toolsSubTab: 'weekly',
+        targetId: w.id,
+        score: score + 9,
       })
     }
   }

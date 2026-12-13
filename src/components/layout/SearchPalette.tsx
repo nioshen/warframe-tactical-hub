@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Search, ArrowRight, Compass, Swords, Cpu, Flame } from 'lucide-react'
+import { CalendarCheck2, Search, ArrowRight, Compass, Swords, Cpu, Flame } from 'lucide-react'
 import { useAppStore } from '../../hooks/useAppStore'
 import { UI_STRINGS, pickText } from '../../i18n/translations'
 import type { CatalogWarframe, CatalogWeapon } from '../../types/warframe'
@@ -70,6 +70,7 @@ export function SearchPalette() {
     if (kind === 'resource' || kind === 'relic') return <Compass className="h-4 w-4 text-void" aria-hidden="true" />
     if (kind === 'boss') return <Swords className="h-4 w-4 text-danger" aria-hidden="true" />
     if (kind === 'element') return <Flame className="h-4 w-4 text-amber-400" aria-hidden="true" />
+    if (kind === 'weekly') return <CalendarCheck2 className="h-4 w-4 text-orokin-bright" aria-hidden="true" />
     return <Cpu className="h-4 w-4 text-orokin" aria-hidden="true" />
   }
 
