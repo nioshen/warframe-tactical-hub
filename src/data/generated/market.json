@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-13T21:16:22.163676+00:00",
+  "updatedAt": "2026-12-13T21:24:31.900315+00:00",
   "source": "warframe.market",
   "isFallback": false,
   "primeSets": [
@@ -10,9 +10,9 @@
       "nameEn": "Revenant Prime Set",
       "era": "Axi / Neo",
       "ducats": 160,
-      "minSellPlat": 48,
-      "avgPlat": 50,
-      "ducatsPerPlat": 3.2
+      "minSellPlat": 45,
+      "avgPlat": 49,
+      "ducatsPerPlat": 3.27
     },
     {
       "id": "wisp-prime",
@@ -21,7 +21,7 @@
       "nameEn": "Wisp Prime Set",
       "era": "Neo / Axi",
       "ducats": 215,
-      "minSellPlat": 58,
+      "minSellPlat": 56,
       "avgPlat": 60,
       "ducatsPerPlat": 3.58
     },
@@ -32,9 +32,9 @@
       "nameEn": "Khora Prime Set",
       "era": "Meso / Axi",
       "ducats": 205,
-      "minSellPlat": 69,
-      "avgPlat": 70,
-      "ducatsPerPlat": 2.93
+      "minSellPlat": 65,
+      "avgPlat": 69,
+      "ducatsPerPlat": 2.97
     },
     {
       "id": "nekros-prime",
@@ -66,8 +66,8 @@
       "era": "Baro / Aya",
       "ducats": 205,
       "minSellPlat": 40,
-      "avgPlat": 40,
-      "ducatsPerPlat": 5.12
+      "avgPlat": 45,
+      "ducatsPerPlat": 4.56
     },
     {
       "id": "rhino-prime",
@@ -77,8 +77,8 @@
       "era": "Vaulted / Aya",
       "ducats": 205,
       "minSellPlat": 30,
-      "avgPlat": 30,
-      "ducatsPerPlat": 6.83
+      "avgPlat": 34,
+      "ducatsPerPlat": 6.03
     },
     {
       "id": "mesa-prime",
@@ -87,7 +87,7 @@
       "nameEn": "Mesa Prime Set",
       "era": "Vaulted / Aya",
       "ducats": 205,
-      "minSellPlat": 40,
+      "minSellPlat": 39,
       "avgPlat": 40,
       "ducatsPerPlat": 5.12
     },
@@ -110,8 +110,8 @@
       "era": "Lith / Meso / Axi",
       "ducats": 190,
       "minSellPlat": 25,
-      "avgPlat": 25,
-      "ducatsPerPlat": 7.6
+      "avgPlat": 28,
+      "ducatsPerPlat": 6.79
     },
     {
       "id": "xaku-prime",
@@ -131,9 +131,9 @@
       "nameEn": "Nova Prime Set",
       "era": "Vaulted / Aya",
       "ducats": 160,
-      "minSellPlat": 44,
-      "avgPlat": 48,
-      "ducatsPerPlat": 3.33
+      "minSellPlat": 48,
+      "avgPlat": 50,
+      "ducatsPerPlat": 3.2
     },
     {
       "id": "burston-prime",
@@ -164,7 +164,7 @@
       "nameEn": "Rubico Prime Set",
       "era": "Vaulted / Aya",
       "ducats": 135,
-      "minSellPlat": 40,
+      "minSellPlat": 39,
       "avgPlat": 40,
       "ducatsPerPlat": 3.38
     },
@@ -176,8 +176,8 @@
       "era": "Meso / Neo / Axi",
       "ducats": 115,
       "minSellPlat": 17,
-      "avgPlat": 20,
-      "ducatsPerPlat": 5.75
+      "avgPlat": 19,
+      "ducatsPerPlat": 6.05
     }
   ],
   "items": {
@@ -219,12 +219,12 @@
     "adaptation": {
       "slug": "adaptation",
       "minSellPlat": 5,
-      "avgPlat": 8
+      "avgPlat": 5
     },
     "rolling-guard": {
       "slug": "rolling_guard",
       "minSellPlat": 10,
-      "avgPlat": 20
+      "avgPlat": 15
     },
     "blind-rage": {
       "slug": "blind_rage",
@@ -233,12 +233,12 @@
     },
     "transient-fortitude": {
       "slug": "transient_fortitude",
-      "minSellPlat": 1,
+      "minSellPlat": 15,
       "avgPlat": 15
     },
     "overextended": {
       "slug": "overextended",
-      "minSellPlat": 10,
+      "minSellPlat": 15,
       "avgPlat": 15
     },
     "narrow-minded": {
@@ -249,7 +249,7 @@
     "fleeting-expertise": {
       "slug": "fleeting_expertise",
       "minSellPlat": 5,
-      "avgPlat": 8
+      "avgPlat": 7
     },
     "critical-delay": {
       "slug": "critical_delay",
@@ -334,7 +334,7 @@
     "arcane-aegis": {
       "slug": "arcane_aegis",
       "minSellPlat": 8,
-      "avgPlat": 8
+      "avgPlat": 9
     }
   }
 }
