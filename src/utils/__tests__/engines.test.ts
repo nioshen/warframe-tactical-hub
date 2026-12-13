@@ -7,6 +7,7 @@ import { CATALOG_ARCANES } from '../../data/curated/arcanes'
 import { PRESET_BUILDS } from '../../data/curated/presetBuilds'
 import type { CatalogMod, CatalogWarframe, CatalogWeapon, MarketSnapshot } from '../../types/warframe'
 import { searchHub } from '../search'
+import { calcRelicRunOdds } from '../relicMath'
 import { decodeBuildFromParam, encodeBuildToParam } from '../shareCodec'
 import {
   calculateCapacity,
@@ -170,6 +171,49 @@ describe('Build Simulator Engine', () => {
     })
     expect(wfWithStacks.abilityStrength).toBe(160)
   })
+
+  it('applies Custom Riven stats & elements and Warframe Archon Shards accurately', () => {
+    const torid = weapons.find((w) => w.id === 'torid')!
+    const rivenStats = calculateWeaponStats(torid, [], {
+      riven: {
+        enabled: true,
+        stats: [
+          { key: 'critChance', percent: 150 },
+          { key: 'cold', percent: 90 },
+          { key: 'fireRate', percent: -20 },
+        ],
+      },
+    })
+    expect(rivenStats.elements.viral).toBeGreaterThan(0)
+    expect(rivenStats.critChance).toBeGreaterThan(torid.critChance * 2.4)
+    expect(rivenStats.fireRate).toBeLessThan(torid.fireRate)
+
+    const revenant = warframes.find((f) => f.id === 'revenant-prime')!
+    const shardStats = calculateWarframeStats(revenant, [], {
+      archonShards: [
+        { color: 'crimson', bonusId: 'str', tauforged: true },
+        { color: 'azure', bonusId: 'armor', tauforged: true },
+        { color: 'emerald', bonusId: 'em_corr', tauforged: true },
+        null,
+        null,
+      ],
+    })
+    expect(shardStats.abilityStrength).toBe(115)
+    expect(shardStats.armor).toBe(revenant.armor + 225)
+    expect(shardStats.utilityNotes).toHaveLength(1)
+  })
+})
+
+describe('Relic Odds Calculator', () => {
+  it('computes exact Radiant & Radshare probabilities', () => {
+    const soloRad = calcRelicRunOdds({ rarity: 'Rare', refinement: 'Radiant', squadSize: 1, runs: 1 })
+    expect(soloRad.perRunChance).toBeCloseTo(0.10, 4)
+
+    const radshare = calcRelicRunOdds({ rarity: 'Rare', refinement: 'Radiant', squadSize: 4, runs: 4 })
+    expect(radshare.perRunChance).toBeCloseTo(0.3439, 4)
+    expect(radshare.runsFor90Percent).toBe(6)
+    expect(radshare.totalTraces).toBe(400)
+  })
 })
 
 describe('Market Snapshot Integrity', () => {
@@ -198,6 +242,8 @@ describe('Share & Sync Codecs', () => {
       slotPolarities: ['madurai', 'madurai', null, null, null, null, null, null],
       arcaneIds: ['primary-merciless'],
       maxStacks: true,
+      riven: { enabled: true, stats: [{ key: 'critChance', percent: 150 }] },
+      archonShards: [{ color: 'crimson', bonusId: 'str', tauforged: true }],
     })
     const decoded = decodeBuildFromParam(encoded)
     expect(decoded).not.toBeNull()
@@ -206,6 +252,8 @@ describe('Share & Sync Codecs', () => {
     expect(decoded?.slotModIds[0]).toBe('galvanized-chamber')
     expect(decoded?.arcaneIds).toEqual(['primary-merciless'])
     expect(decoded?.maxStacks).toBe(true)
+    expect(decoded?.riven?.enabled).toBe(true)
+    expect(decoded?.archonShards?.[0]?.tauforged).toBe(true)
   })
 
   it('encodes, decodes, and merges user sync payloads cleanly', () => {

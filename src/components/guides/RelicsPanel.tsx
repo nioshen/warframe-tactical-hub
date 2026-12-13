@@ -1,10 +1,11 @@
-import { useState } from 'react'
-import { Coins, ExternalLink, Gem, MessageSquarePlus, Zap } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Calculator, Coins, ExternalLink, Gem, MessageSquarePlus, Zap } from 'lucide-react'
 import { RELIC_ERA_GUIDES } from '../../data/curated/relics'
 import { useAppStore } from '../../hooks/useAppStore'
 import { useMarketPrices } from '../../hooks/useMarketPrices'
 import { pickText } from '../../i18n/translations'
 import type { RelicEraGuide, WorldstateData } from '../../types/warframe'
+import { calcRelicRunOdds, type RelicRarityTier, type RelicRefinement } from '../../utils/relicMath'
 import { BilingualTextLine, CopyButton } from '../common/BilingualLabel'
 
 export function RelicsPanel({ worldstate }: { worldstate: WorldstateData }) {
@@ -17,6 +18,55 @@ export function RelicsPanel({ worldstate }: { worldstate: WorldstateData }) {
   const [relicCode, setRelicCode] = useState('A18')
   const [refinement, setRefinement] = useState<'Radshare' | 'Intshare'>('Radshare')
   const [currentSquad, setCurrentSquad] = useState('2/4')
+
+  // Relic Odds Calculator state
+  const [calcRarity, setCalcRarity] = useState<RelicRarityTier>('Rare')
+  const [calcRefinement, setCalcRefinement] = useState<RelicRefinement>('Radiant')
+  const [calcSquad, setCalcSquad] = useState<1 | 2 | 3 | 4>(4)
+  const [calcRuns, setCalcRuns] = useState<number>(4)
+
+  // Prime Set market sorter state
+  const [marketSort, setMarketSort] = useState<'default' | 'ducat' | 'plat'>('default')
+
+  const relicOdds = useMemo(
+    () =>
+      calcRelicRunOdds({
+        rarity: calcRarity,
+        refinement: calcRefinement,
+        squadSize: calcSquad,
+        runs: calcRuns,
+      }),
+    [calcRarity, calcRefinement, calcSquad, calcRuns]
+  )
+
+  const sortedPrimeSets = useMemo(() => {
+    const list = [...primeSets]
+    if (marketSort === 'ducat') {
+      list.sort((a, b) => b.ducatsPerPlat - a.ducatsPerPlat)
+    } else if (marketSort === 'plat') {
+      list.sort((a, b) => b.avgPlat - a.avgPlat)
+    }
+    return list
+  }, [primeSets, marketSort])
+
+  const getSetVerdict = (avgPlat: number, ducatsPerPlat: number) => {
+    if (ducatsPerPlat >= 4) {
+      return {
+        label: lang === 'zh' ? '拆金幣佳' : 'Ducats',
+        cls: 'bg-void/15 text-void border-void/40',
+      }
+    }
+    if (avgPlat >= 70 && ducatsPerPlat < 3) {
+      return {
+        label: lang === 'zh' ? '賣白金佳' : 'Sell Plat',
+        cls: 'bg-orokin/15 text-orokin-bright border-orokin/40',
+      }
+    }
+    return {
+      label: lang === 'zh' ? '雙向均衡' : 'Balanced',
+      cls: 'bg-surface text-ink-muted border-border',
+    }
+  }
 
   const preferSquad = playerFilter.party === 'squad'
   const effectiveEra = focusedId && ['Lith', 'Meso', 'Neo', 'Axi', 'Aya'].includes(focusedId)
@@ -124,6 +174,100 @@ export function RelicsPanel({ worldstate }: { worldstate: WorldstateData }) {
             value={recruitStringZh}
             label={lang === 'zh' ? '複製中文頻喊話' : 'Copy ZH'}
           />
+        </div>
+      </section>
+
+      {/* Interactive Relic Drop Odds Calculator */}
+      <section className="rounded-2xl border border-border bg-card p-4 space-y-3">
+        <div className="flex items-center gap-2 text-sm font-bold text-void">
+          <Calculator className="h-4 w-4" aria-hidden="true" />
+          <span>{lang === 'zh' ? '核桃出貨機率與光輝次數計算機' : 'Relic Drop Odds & Radshare Calculator'}</span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 text-xs">
+          <label className="space-y-1">
+            <span className="block text-[11px] text-ink-muted">{lang === 'zh' ? '目標獎池檔位' : 'Target Tier'}</span>
+            <select
+              value={calcRarity}
+              onChange={(e) => setCalcRarity(e.target.value as RelicRarityTier)}
+              className="w-full rounded-xl border border-border bg-surface px-2.5 py-1.5 text-xs text-ink"
+            >
+              <option value="Rare">{lang === 'zh' ? '金檔 Rare' : 'Rare (Gold)'}</option>
+              <option value="Uncommon">{lang === 'zh' ? '銀檔 Uncommon' : 'Uncommon (Silver)'}</option>
+              <option value="Common">{lang === 'zh' ? '銅檔 Common' : 'Common (Bronze)'}</option>
+            </select>
+          </label>
+
+          <label className="space-y-1">
+            <span className="block text-[11px] text-ink-muted">{lang === 'zh' ? '遺物精煉度' : 'Refinement'}</span>
+            <select
+              value={calcRefinement}
+              onChange={(e) => setCalcRefinement(e.target.value as RelicRefinement)}
+              className="w-full rounded-xl border border-border bg-surface px-2.5 py-1.5 text-xs text-ink"
+            >
+              <option value="Intact">{lang === 'zh' ? '完整 Intact (0)' : 'Intact (0)'}</option>
+              <option value="Exceptional">{lang === 'zh' ? '優良 Exceptional (25)' : 'Exceptional (25)'}</option>
+              <option value="Flawless">{lang === 'zh' ? '無暇 Flawless (50)' : 'Flawless (50)'}</option>
+              <option value="Radiant">{lang === 'zh' ? '光輝 Radiant (100)' : 'Radiant (100)'}</option>
+            </select>
+          </label>
+
+          <label className="space-y-1">
+            <span className="block text-[11px] text-ink-muted">{lang === 'zh' ? '同開人數' : 'Squad Share'}</span>
+            <select
+              value={calcSquad}
+              onChange={(e) => setCalcSquad(Number(e.target.value) as 1 | 2 | 3 | 4)}
+              className="w-full rounded-xl border border-border bg-surface px-2.5 py-1.5 text-xs text-ink"
+            >
+              <option value={1}>{lang === 'zh' ? '1 人單刷 (Solo)' : '1 Player (Solo)'}</option>
+              <option value={2}>{lang === 'zh' ? '2 人同開 (2/4)' : '2 Players'}</option>
+              <option value={3}>{lang === 'zh' ? '3 人同開 (3/4)' : '3 Players'}</option>
+              <option value={4}>{lang === 'zh' ? '4 人滿車 (4/4)' : '4 Players (Full)'}</option>
+            </select>
+          </label>
+
+          <label className="space-y-1">
+            <span className="block text-[11px] text-ink-muted">
+              {lang === 'zh' ? `預計場次：${calcRuns} 場` : `Planned Runs: ${calcRuns}`}
+            </span>
+            <input
+              type="range"
+              min={1}
+              max={20}
+              value={calcRuns}
+              onChange={(e) => setCalcRuns(Number(e.target.value))}
+              className="w-full accent-orokin"
+            />
+          </label>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-xs">
+          <div className="rounded-xl border border-border/70 bg-surface p-2.5">
+            <div className="text-[11px] text-ink-muted">{lang === 'zh' ? '單場出貨率' : 'Per-Run Odds'}</div>
+            <div className="mt-0.5 font-mono text-sm font-bold text-orokin-bright">
+              {(relicOdds.perRunChance * 100).toFixed(2)}%
+            </div>
+          </div>
+          <div className="rounded-xl border border-border/70 bg-surface p-2.5">
+            <div className="text-[11px] text-ink-muted">
+              {lang === 'zh' ? `${calcRuns} 場累積機率` : `${calcRuns}-Run Cumulative`}
+            </div>
+            <div className="mt-0.5 font-mono text-sm font-bold text-success">
+              {(relicOdds.cumulativeChance * 100).toFixed(1)}%
+            </div>
+          </div>
+          <div className="rounded-xl border border-border/70 bg-surface p-2.5">
+            <div className="text-[11px] text-ink-muted">{lang === 'zh' ? '期望場次 / 90%穩出' : 'Avg / 90% Conf.'}</div>
+            <div className="mt-0.5 font-mono text-sm font-bold text-ink">
+              {relicOdds.expectedRuns} / {relicOdds.runsFor90Percent} {lang === 'zh' ? '場' : 'runs'}
+            </div>
+          </div>
+          <div className="rounded-xl border border-border/70 bg-surface p-2.5">
+            <div className="text-[11px] text-ink-muted">{lang === 'zh' ? '個人總光體消耗' : 'Personal Traces'}</div>
+            <div className="mt-0.5 font-mono text-sm font-bold text-void">
+              {relicOdds.totalTraces}
+            </div>
+          </div>
         </div>
       </section>
 
@@ -246,37 +390,67 @@ export function RelicsPanel({ worldstate }: { worldstate: WorldstateData }) {
             )}
           </div>
 
-          <p className="text-xs text-ink-muted">
-            {lang === 'zh'
-              ? '協助快速判斷「刷遺物整套賣白金」或「拆金幣（Ducats / 白金）」哪個更划算。點擊項目可直達 warframe.market 查即時掛單。'
-              : 'Compare average Platinum sell prices against Ducat values. Tap any set to inspect live warframe.market orders.'}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-ink-muted">
+              {lang === 'zh'
+                ? '協助快速判斷「刷遺物整套賣白金」或「拆金幣（Ducats / 白金）」哪個更划算。點擊項目可直達 warframe.market 查即時掛單。'
+                : 'Compare average Platinum sell prices against Ducat values. Tap any set to inspect live warframe.market orders.'}
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  { id: 'default', zh: '預設順序', en: 'Default' },
+                  { id: 'ducat', zh: '杜卡德效率 ↑', en: 'Ducats/Plat ↑' },
+                  { id: 'plat', zh: '白金均價 ↓', en: 'Avg Plat ↓' },
+                ] as const
+              ).map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setMarketSort(s.id)}
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
+                    marketSort === s.id
+                      ? 'border-orokin bg-orokin text-on-orokin'
+                      : 'border-border bg-surface text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  {lang === 'zh' ? s.zh : s.en}
+                </button>
+              ))}
+            </div>
+          </div>
 
           {/* Mobile Card Layout */}
           <div className="grid grid-cols-1 gap-2 sm:hidden">
-            {primeSets.map((ps) => (
-              <a
-                key={ps.id}
-                href={`https://warframe.market/items/${ps.slug}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between rounded-xl border border-border/70 bg-surface/70 p-3 text-xs hover:border-orokin"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 font-bold text-ink">
-                    <span className="truncate">{lang === 'zh' ? ps.nameZh : ps.nameEn}</span>
-                    <ExternalLink className="h-3 w-3 shrink-0 text-ink-muted" aria-hidden="true" />
+            {sortedPrimeSets.map((ps) => {
+              const verdict = getSetVerdict(ps.avgPlat, ps.ducatsPerPlat)
+              return (
+                <a
+                  key={ps.id}
+                  href={`https://warframe.market/items/${ps.slug}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between rounded-xl border border-border/70 bg-surface/70 p-3 text-xs hover:border-orokin"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-1.5 font-bold text-ink">
+                      <span className="truncate">{lang === 'zh' ? ps.nameZh : ps.nameEn}</span>
+                      <ExternalLink className="h-3 w-3 shrink-0 text-ink-muted" aria-hidden="true" />
+                    </div>
+                    <div className="text-[11px] text-ink-muted">
+                      {ps.era} · {ps.ducats} D ({ps.ducatsPerPlat}/p)
+                    </div>
+                    <span className={`inline-block rounded border px-1.5 py-0.2 text-[10px] font-semibold ${verdict.cls}`}>
+                      {verdict.label}
+                    </span>
                   </div>
-                  <div className="text-[11px] text-ink-muted">
-                    {ps.era} · {ps.ducats} Ducats ({ps.ducatsPerPlat}/p)
+                  <div className="ml-2 shrink-0 text-right font-mono">
+                    <div className="font-bold text-orokin-bright">~{ps.avgPlat}p</div>
+                    <div className="text-[10px] text-success">min {ps.minSellPlat}p</div>
                   </div>
-                </div>
-                <div className="ml-2 shrink-0 text-right font-mono">
-                  <div className="font-bold text-orokin-bright">~{ps.avgPlat}p</div>
-                  <div className="text-[10px] text-success">min {ps.minSellPlat}p</div>
-                </div>
-              </a>
-            ))}
+                </a>
+              )
+            })}
           </div>
 
           {/* Desktop Table Layout */}
@@ -289,30 +463,39 @@ export function RelicsPanel({ worldstate }: { worldstate: WorldstateData }) {
                   <th className="px-3 py-2 font-semibold">{lang === 'zh' ? '最低賣單' : 'Min Sell'}</th>
                   <th className="px-3 py-2 font-semibold">{lang === 'zh' ? '前5均價' : 'Avg Plat'}</th>
                   <th className="px-3 py-2 font-semibold">{lang === 'zh' ? '杜卡德 / 效率' : 'Ducats (D/Plat)'}</th>
+                  <th className="px-3 py-2 font-semibold">{lang === 'zh' ? '建議策略' : 'Verdict'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/50">
-                {primeSets.map((ps) => (
-                  <tr key={ps.id} className="hover:bg-card/40">
-                    <td className="px-3 py-2 font-bold text-ink">
-                      <a
-                        href={`https://warframe.market/items/${ps.slug}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 hover:text-orokin-bright"
-                      >
-                        <span>{lang === 'zh' ? ps.nameZh : ps.nameEn}</span>
-                        <ExternalLink className="h-3 w-3 text-ink-muted" aria-hidden="true" />
-                      </a>
-                    </td>
-                    <td className="px-3 py-2 text-ink-muted">{ps.era}</td>
-                    <td className="px-3 py-2 font-mono text-success">{ps.minSellPlat}p</td>
-                    <td className="px-3 py-2 font-mono font-bold text-orokin-bright">~{ps.avgPlat}p</td>
-                    <td className="px-3 py-2 font-mono text-void">
-                      {ps.ducats} ({ps.ducatsPerPlat} D/p)
-                    </td>
-                  </tr>
-                ))}
+                {sortedPrimeSets.map((ps) => {
+                  const verdict = getSetVerdict(ps.avgPlat, ps.ducatsPerPlat)
+                  return (
+                    <tr key={ps.id} className="hover:bg-card/40">
+                      <td className="px-3 py-2 font-bold text-ink">
+                        <a
+                          href={`https://warframe.market/items/${ps.slug}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 hover:text-orokin-bright"
+                        >
+                          <span>{lang === 'zh' ? ps.nameZh : ps.nameEn}</span>
+                          <ExternalLink className="h-3 w-3 text-ink-muted" aria-hidden="true" />
+                        </a>
+                      </td>
+                      <td className="px-3 py-2 text-ink-muted">{ps.era}</td>
+                      <td className="px-3 py-2 font-mono text-success">{ps.minSellPlat}p</td>
+                      <td className="px-3 py-2 font-mono font-bold text-orokin-bright">~{ps.avgPlat}p</td>
+                      <td className="px-3 py-2 font-mono text-void">
+                        {ps.ducats} ({ps.ducatsPerPlat} D/p)
+                      </td>
+                      <td className="px-3 py-2">
+                        <span className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold ${verdict.cls}`}>
+                          {verdict.label}
+                        </span>
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>

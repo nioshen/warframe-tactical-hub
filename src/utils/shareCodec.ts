@@ -1,5 +1,10 @@
 import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from 'lz-string'
-import type { Polarity, SavedBuild } from '../types/warframe'
+import type {
+  CustomRivenConfig,
+  EquippedArchonShard,
+  Polarity,
+  SavedBuild,
+} from '../types/warframe'
 
 export interface SharedBuildPayload {
   v: 1
@@ -14,6 +19,8 @@ export interface SharedBuildPayload {
   sp: (Polarity | null)[] // 8 slotPolarities
   ar?: (string | null)[] // arcaneIds
   ms?: 0 | 1 // maxStacks
+  rv?: CustomRivenConfig | null // custom riven
+  sh?: (EquippedArchonShard | null)[] // archon shards
 }
 
 export function encodeBuildToParam(build: Omit<SavedBuild, 'id' | 'updatedAt'>): string {
@@ -30,6 +37,8 @@ export function encodeBuildToParam(build: Omit<SavedBuild, 'id' | 'updatedAt'>):
     sp: build.slotPolarities.slice(0, 8),
     ar: build.arcaneIds,
     ms: build.maxStacks ? 1 : 0,
+    rv: build.riven ?? undefined,
+    sh: build.archonShards ?? undefined,
   }
   return compressToEncodedURIComponent(JSON.stringify(payload))
 }
@@ -56,6 +65,8 @@ export function decodeBuildFromParam(param: string): Omit<SavedBuild, 'id' | 'up
       slotPolarities: pad8(parsed.sp, null),
       arcaneIds: Array.isArray(parsed.ar) ? parsed.ar : [],
       maxStacks: parsed.ms === 1,
+      riven: parsed.rv ?? null,
+      archonShards: Array.isArray(parsed.sh) ? parsed.sh : undefined,
     }
   } catch {
     return null

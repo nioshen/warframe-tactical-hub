@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  ArrowLeftRight,
   Check,
   Flame,
   Plus,
@@ -7,14 +8,24 @@ import {
   Save,
   Search,
   Share2,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   Zap,
 } from 'lucide-react'
 import { CATALOG_ARCANES } from '../../data/curated/arcanes'
+import { getShardColorMeta } from '../../data/curated/shards'
 import { useAppStore } from '../../hooks/useAppStore'
 import { UI_STRINGS, pickText } from '../../i18n/translations'
-import type { CatalogArcane, CatalogMod, CatalogWarframe, CatalogWeapon, Polarity } from '../../types/warframe'
+import type {
+  CatalogArcane,
+  CatalogMod,
+  CatalogWarframe,
+  CatalogWeapon,
+  CustomRivenConfig,
+  EquippedArchonShard,
+  Polarity,
+} from '../../types/warframe'
 import { encodeBuildToParam } from '../../utils/shareCodec'
 import {
   CYCLABLE_POLARITIES,
@@ -25,6 +36,7 @@ import {
 } from '../../utils/simulator'
 import { ModalDialog } from '../common/ModalDialog'
 import { ModPickerDialog } from './ModPickerDialog'
+import { ArchonShardModal, RivenEditorModal } from './RivenAndShardModals'
 
 export function BuildSimulatorPanel() {
   const { lang, simulatorDraft, setSimulatorDraft, saveCustomBuild } = useAppStore()
@@ -46,6 +58,10 @@ export function BuildSimulatorPanel() {
   const [slotPolarities, setSlotPolarities] = useState<(Polarity | null)[]>(Array(8).fill(null))
   const [arcaneIds, setArcaneIds] = useState<(string | null)[]>([null, null])
   const [maxStacks, setMaxStacks] = useState<boolean>(true)
+  const [riven, setRiven] = useState<CustomRivenConfig>({ enabled: false, stats: [] })
+  const [archonShards, setArchonShards] = useState<(EquippedArchonShard | null)[]>(Array(5).fill(null))
+  const [swapMode, setSwapMode] = useState(false)
+  const [swapSourceIdx, setSwapSourceIdx] = useState<number | null>(null)
 
   // Dialog states
   const [itemPickerOpen, setItemPickerOpen] = useState(false)
@@ -55,6 +71,8 @@ export function BuildSimulatorPanel() {
     { type: 'aura' | 'stance' | 'exilus' } | { type: 'normal'; index: number } | null
   >(null)
   const [arcanePickerSlot, setArcanePickerSlot] = useState<number | null>(null)
+  const [rivenEditorOpen, setRivenEditorOpen] = useState(false)
+  const [shardPickerSlot, setShardPickerSlot] = useState<number | null>(null)
 
   const [copiedShare, setCopiedShare] = useState(false)
   const [savedNotice, setSavedNotice] = useState(false)
@@ -97,16 +115,28 @@ export function BuildSimulatorPanel() {
     if (typeof simulatorDraft.maxStacks === 'boolean') {
       setMaxStacks(simulatorDraft.maxStacks)
     }
+    setRiven(simulatorDraft.riven ?? { enabled: false, stats: [] })
+    setArchonShards(
+      simulatorDraft.archonShards && simulatorDraft.archonShards.length === 5
+        ? simulatorDraft.archonShards
+        : Array(5).fill(null)
+    )
+    setSwapMode(false)
+    setSwapSourceIdx(null)
 
     if (simulatorDraft.slotPolarities.some(Boolean)) {
       setSlotModIds(simulatorDraft.slotModIds)
       setSlotPolarities(simulatorDraft.slotPolarities)
+    } else if (simulatorDraft.itemKind === 'weapon') {
+      // Preserve exact weapon mod order so elemental slot combination stays faithful
+      const wp = weapons.find((w) => w.id === simulatorDraft.itemId)
+      const innate = wp?.polarities ?? []
+      setSlotModIds(simulatorDraft.slotModIds)
+      setSlotPolarities(Array.from({ length: 8 }, (_, idx) => innate[idx] ?? null))
+      setAuraPolOverride(wp?.stancePolarity ?? null)
     } else {
-      // Seed innate polarities and align preset mods to matching polarity slots first (avoiding mismatched drains)
-      const item =
-        simulatorDraft.itemKind === 'warframe'
-          ? warframes.find((w) => w.id === simulatorDraft.itemId)
-          : weapons.find((w) => w.id === simulatorDraft.itemId)
+      // Seed innate polarities and align warframe preset mods to matching polarity slots first
+      const item = warframes.find((w) => w.id === simulatorDraft.itemId)
       const innate = item?.polarities ?? []
       const seededPols: (Polarity | null)[] = Array.from({ length: 8 }, (_, idx) => innate[idx] ?? null)
       const arranged: (string | null)[] = Array(8).fill(null)
@@ -161,6 +191,10 @@ export function BuildSimulatorPanel() {
     setExilusId(null)
     setSlotModIds(Array(8).fill(null))
     setArcaneIds(kind === 'warframe' ? [null, null] : [null])
+    setRiven({ enabled: false, stats: [] })
+    setArchonShards(Array(5).fill(null))
+    setSwapMode(false)
+    setSwapSourceIdx(null)
 
     if (kind === 'warframe') {
       const wf = warframes.find((w) => w.id === id)
@@ -237,9 +271,10 @@ export function BuildSimulatorPanel() {
         ? calculateWarframeStats(selectedWarframe, allStatsMods, {
             arcanes: equippedArcanes,
             maxStacks,
+            archonShards,
           })
         : null,
-    [selectedWarframe, allStatsMods, equippedArcanes, maxStacks]
+    [selectedWarframe, allStatsMods, equippedArcanes, maxStacks, archonShards]
   )
 
   const wpBaseStats = useMemo(
@@ -252,10 +287,35 @@ export function BuildSimulatorPanel() {
         ? calculateWeaponStats(selectedWeapon, allStatsMods, {
             arcanes: equippedArcanes,
             maxStacks,
+            riven,
           })
         : null,
-    [selectedWeapon, allStatsMods, equippedArcanes, maxStacks]
+    [selectedWeapon, allStatsMods, equippedArcanes, maxStacks, riven]
   )
+
+  const handleSlotTap = (idx: number) => {
+    if (!swapMode) {
+      setModPickerTarget({ type: 'normal', index: idx })
+      return
+    }
+    if (swapSourceIdx === null) {
+      setSwapSourceIdx(idx)
+      return
+    }
+    if (swapSourceIdx === idx) {
+      setSwapSourceIdx(null)
+      return
+    }
+    const src = swapSourceIdx
+    setSlotModIds((prev) => {
+      const next = [...prev]
+      const tmp = next[src]
+      next[src] = next[idx]
+      next[idx] = tmp
+      return next
+    })
+    setSwapSourceIdx(null)
+  }
 
   const cyclePolarity = (index: number) => {
     setSlotPolarities((prev) =>
@@ -280,6 +340,8 @@ export function BuildSimulatorPanel() {
       slotPolarities,
       arcaneIds,
       maxStacks,
+      riven: riven.enabled ? riven : null,
+      archonShards: itemKind === 'warframe' ? archonShards : undefined,
     })
     const url = `${window.location.origin}${window.location.pathname}?build=${param}`
     try {
@@ -302,6 +364,8 @@ export function BuildSimulatorPanel() {
       slotPolarities,
       arcaneIds,
       maxStacks,
+      riven: riven.enabled ? riven : null,
+      archonShards: itemKind === 'warframe' ? archonShards : undefined,
     })
     setSavedNotice(true)
     window.setTimeout(() => setSavedNotice(false), 2000)
@@ -399,10 +463,34 @@ export function BuildSimulatorPanel() {
             <button
               type="button"
               onClick={() => {
+                setSwapMode((s) => !s)
+                setSwapSourceIdx(null)
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold ${
+                swapMode
+                  ? 'border-orokin bg-orokin text-on-orokin'
+                  : 'border-border bg-surface text-ink-muted hover:text-ink'
+              }`}
+            >
+              <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {swapMode
+                  ? (swapSourceIdx !== null
+                      ? (lang === 'zh' ? `點第2張交換 (槽${swapSourceIdx + 1})` : `Tap 2nd (Slot ${swapSourceIdx + 1})`)
+                      : (lang === 'zh' ? '點選槽位交換...' : 'Select 2 slots...'))
+                  : (lang === 'zh' ? '交換槽位 (Swap)' : 'Swap Slots')}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
                 setAuraOrStanceId(null)
                 setExilusId(null)
                 setSlotModIds(Array(8).fill(null))
                 setArcaneIds(itemKind === 'warframe' ? [null, null] : [null])
+                setRiven({ enabled: false, stats: [] })
+                setArchonShards(Array(5).fill(null))
               }}
               className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface px-3 py-2 text-xs text-ink-muted hover:text-ink"
             >
@@ -513,11 +601,17 @@ export function BuildSimulatorPanel() {
               const isMatch = Boolean(mod && slotPol && (slotPol === 'universal' || mod.polarity === slotPol))
               const isMismatch = Boolean(mod && slotPol && slotPol !== 'universal' && mod.polarity !== slotPol)
 
+              const isSwapSelected = swapMode && swapSourceIdx === idx
+
               return (
                 <div
                   key={idx}
                   className={`flex flex-col justify-between rounded-xl border p-2.5 transition-colors ${
-                    mod ? 'border-orokin/50 bg-card' : 'border-border/70 bg-card/60'
+                    isSwapSelected
+                      ? 'border-void ring-2 ring-void bg-void/10'
+                      : mod
+                        ? 'border-orokin/50 bg-card'
+                        : 'border-border/70 bg-card/60'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1">
@@ -540,7 +634,7 @@ export function BuildSimulatorPanel() {
 
                   <button
                     type="button"
-                    onClick={() => setModPickerTarget({ type: 'normal', index: idx })}
+                    onClick={() => handleSlotTap(idx)}
                     className="mt-2 flex min-h-[48px] w-full flex-col justify-center rounded-lg border border-border/60 bg-surface/80 px-2 py-1.5 text-left hover:border-orokin"
                   >
                     {mod ? (
@@ -569,8 +663,8 @@ export function BuildSimulatorPanel() {
               : 'Tip: Tap any card slot to pick a Mod; tap polarity symbol (○ / V / D / —) for Forma. Elements auto-combine in slot order.'}
           </p>
 
-          {/* Arcane Slots */}
-          <div className={`grid gap-2.5 ${itemKind === 'warframe' ? 'grid-cols-2' : 'grid-cols-1 sm:grid-cols-2'}`}>
+          {/* Arcane Slots + Custom Riven (for Weapons) */}
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {(itemKind === 'warframe' ? [0, 1] : [0]).map((slotIdx) => {
               const arcId = arcaneIds[slotIdx] ?? null
               const arc = arcId ? CATALOG_ARCANES.find((a) => a.id === arcId) : null
@@ -615,7 +709,84 @@ export function BuildSimulatorPanel() {
                 </div>
               )
             })}
+
+            {itemKind === 'weapon' && (
+              <div className="rounded-xl border border-border bg-card p-2.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-bold text-purple-700 dark:text-purple-300">
+                    {lang === 'zh' ? '自訂裂罅紫卡 (Custom Riven)' : 'Custom Riven Mod'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setRiven((prev) => ({ ...prev, enabled: !prev.enabled }))}
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                      riven.enabled
+                        ? 'bg-purple-500/20 text-purple-700 dark:text-purple-300'
+                        : 'bg-surface text-ink-muted'
+                    }`}
+                  >
+                    {riven.enabled ? 'ON' : 'OFF'}
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setRivenEditorOpen(true)}
+                  className="mt-1.5 flex w-full items-center justify-between rounded-lg border border-border/70 bg-surface px-2.5 py-2 text-left text-xs hover:border-orokin"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate font-semibold text-ink">
+                      {riven.enabled && riven.stats.length > 0
+                        ? riven.stats.map((s) => `${s.percent > 0 ? '+' : ''}${s.percent}% ${s.key}`).join(' · ')
+                        : (lang === 'zh' ? '點擊設定紫卡詞條...' : 'Tap to set Riven stats...')}
+                    </div>
+                  </div>
+                  <SlidersHorizontal className="ml-2 h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
+                </button>
+              </div>
+            )}
           </div>
+
+          {/* 5-Slot Archon Shards Bar (Warframe only) */}
+          {itemKind === 'warframe' && (
+            <div className="rounded-xl border border-border bg-card p-3 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold text-orokin-bright">
+                  {lang === 'zh'
+                    ? `執政官源力石 (${archonShards.filter(Boolean).length}/5)`
+                    : `Archon Shards (${archonShards.filter(Boolean).length}/5)`}
+                </span>
+                <span className="text-[11px] text-ink-muted">
+                  {lang === 'zh' ? '點擊槽位選色與 Tau 鑄造' : 'Tap any slot to equip'}
+                </span>
+              </div>
+              <div className="grid grid-cols-5 gap-1.5">
+                {archonShards.map((shard, sIdx) => {
+                  const meta = shard ? getShardColorMeta(shard.color) : null
+                  const bonus = meta?.bonuses.find((b) => b.id === shard?.bonusId)
+                  const val = shard && bonus ? (shard.tauforged ? bonus.tauVal : bonus.normalVal) : null
+                  return (
+                    <button
+                      key={sIdx}
+                      type="button"
+                      onClick={() => setShardPickerSlot(sIdx)}
+                      className={`flex flex-col items-center justify-center rounded-xl border p-2 text-center transition-colors ${
+                        meta ? `${meta.borderClass} bg-surface` : 'border-dashed border-border bg-surface/50 text-ink-muted hover:border-orokin'
+                      }`}
+                    >
+                      <span
+                        className={`h-3.5 w-3.5 rounded-full ${
+                          meta ? meta.dotClass : 'border border-border/80 bg-transparent'
+                        }`}
+                      />
+                      <span className="mt-1 truncate max-w-full text-[10px] font-semibold">
+                        {shard && bonus ? `${shard.tauforged ? '★' : ''}+${val}${bonus.unit}` : `#${sIdx + 1}`}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Live Stats Comparison Panel */}
@@ -656,6 +827,18 @@ export function BuildSimulatorPanel() {
                     </div>
                   )
                 })}
+                {wfModdedStats.utilityNotes.length > 0 && (
+                  <div className="pt-2 flex flex-wrap gap-1.5">
+                    {wfModdedStats.utilityNotes.map((note) => (
+                      <span
+                        key={note.en}
+                        className="rounded-md border border-orokin/40 bg-orokin/10 px-2 py-0.5 text-[11px] font-medium text-orokin-bright"
+                      >
+                        {pickText(note, lang)}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 
@@ -892,6 +1075,27 @@ export function BuildSimulatorPanel() {
             })}
           </div>
         </ModalDialog>
+      )}
+
+      {/* Custom Riven Editor Sheet */}
+      <RivenEditorModal
+        open={rivenEditorOpen}
+        onClose={() => setRivenEditorOpen(false)}
+        riven={riven}
+        onChange={setRiven}
+      />
+
+      {/* Archon Shard Picker Sheet */}
+      {shardPickerSlot !== null && (
+        <ArchonShardModal
+          open={shardPickerSlot !== null}
+          onClose={() => setShardPickerSlot(null)}
+          current={archonShards[shardPickerSlot] ?? null}
+          onSelect={(nextShard) => {
+            const idx = shardPickerSlot
+            setArchonShards((prev) => prev.map((s, i) => (i === idx ? nextShard : s)))
+          }}
+        />
       )}
     </div>
   )

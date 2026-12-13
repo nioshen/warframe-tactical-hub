@@ -1,8 +1,12 @@
+import { resolveShardEffects } from '../data/curated/shards'
 import type {
+  BilingualText,
   CatalogArcane,
   CatalogMod,
   CatalogWarframe,
   CatalogWeapon,
+  CustomRivenConfig,
+  EquippedArchonShard,
   Polarity,
 } from '../types/warframe'
 
@@ -204,11 +208,14 @@ export interface ModdedWarframeStats {
   abilityDuration: number
   abilityEfficiency: number
   abilityRange: number
+  utilityNotes: BilingualText[]
 }
 
 export interface SimulatorOptions {
   arcanes?: (CatalogArcane | null)[]
   maxStacks?: boolean
+  riven?: CustomRivenConfig | null
+  archonShards?: (EquippedArchonShard | null)[]
 }
 
 export const GALVANIZED_STACK_BONUSES: Record<string, Record<string, number>> = {
@@ -270,9 +277,11 @@ export function calculateWarframeStats(
     health: 0,
     flatHealth: 0,
     shield: 0,
+    flatShield: 0,
     armor: 0,
     flatArmor: 0,
     energy: 0,
+    flatEnergy: 0,
     sprint: 0,
     abilityStrength: 0,
     abilityDuration: 0,
@@ -301,12 +310,17 @@ export function calculateWarframeStats(
     }
   }
 
+  const shardResolution = resolveShardEffects(options.archonShards ?? [])
+  for (const [k, v] of Object.entries(shardResolution.numericEffects)) {
+    if (k in sum) sum[k as keyof typeof sum] += v
+  }
+
   const health = Math.max(1, Math.round(frame.health * (1 + sum.health) + sum.flatHealth))
-  const shield = Math.max(0, Math.round(frame.shield * (1 + sum.shield)))
+  const shield = Math.max(0, Math.round(frame.shield * (1 + sum.shield) + sum.flatShield))
   const armor = Math.max(0, Math.round(frame.armor * (1 + sum.armor) + sum.flatArmor))
   const armorDrPercent = Math.round((armor / (armor + 300)) * 1000) / 10
   const effectiveHp = Math.round(health * (1 + armor / 300) + shield * 2)
-  const energy = Math.max(0, Math.round(frame.energy * (1 + sum.energy)))
+  const energy = Math.max(0, Math.round(frame.energy * (1 + sum.energy) + sum.flatEnergy))
   const sprint = Math.round(frame.sprint * (1 + sum.sprint) * 100) / 100
 
   const abilityStrength = Math.max(10, Math.round((1 + sum.abilityStrength) * 100))
@@ -326,6 +340,7 @@ export function calculateWarframeStats(
     abilityDuration,
     abilityEfficiency,
     abilityRange,
+    utilityNotes: shardResolution.utilityNotes,
   }
 }
 
@@ -401,6 +416,14 @@ export function calculateWeaponStats(
     }
   }
 
+  if (options.riven?.enabled) {
+    for (const stat of options.riven.stats) {
+      if (stat.key in sum && Number.isFinite(stat.percent)) {
+        sum[stat.key] += stat.percent / 100
+      }
+    }
+  }
+
   const dmgMult = Math.max(0.1, 1 + sum.baseDamage + (weapon.category === 'Melee' ? sum.meleeDamage : 0))
   const baseTotal = weapon.baseDamage * dmgMult
 
@@ -422,7 +445,7 @@ export function calculateWeaponStats(
     }
   }
 
-  // 2. Collect modded elemental tokens in exact slot order (Slot 0..7 -> weapon innate primary last)
+  // 2. Collect modded elemental tokens in exact slot order (Slot 0..7 -> Riven -> weapon innate primary last)
   const modPrimaryTokens: { el: PrimaryElement; amount: number }[] = []
   let extraElemDamage = 0
   for (const mod of mods) {
@@ -433,6 +456,15 @@ export function calculateWeaponStats(
         const added = baseTotal * pct
         extraElemDamage += added
         modPrimaryTokens.push({ el, amount: added })
+      }
+    }
+  }
+  if (options.riven?.enabled) {
+    for (const stat of options.riven.stats) {
+      if ((PRIMARY_ELEMENTS as readonly string[]).includes(stat.key) && stat.percent > 0) {
+        const added = baseTotal * (stat.percent / 100)
+        extraElemDamage += added
+        modPrimaryTokens.push({ el: stat.key as PrimaryElement, amount: added })
       }
     }
   }

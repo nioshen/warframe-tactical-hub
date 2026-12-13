@@ -47,6 +47,8 @@ export interface SimulatorDraft {
   slotPolarities: (SavedBuild['slotPolarities'][number])[]
   arcaneIds?: (string | null)[]
   maxStacks?: boolean
+  riven?: SavedBuild['riven']
+  archonShards?: SavedBuild['archonShards']
 }
 
 interface AppStoreContextValue {
@@ -302,6 +304,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       slotPolarities: build.slotPolarities,
       arcaneIds: build.arcaneIds,
       maxStacks: build.maxStacks,
+      riven: build.riven,
+      archonShards: build.archonShards,
     })
     setActiveTab('builds')
     setBuildsMode('simulator')

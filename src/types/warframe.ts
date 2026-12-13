@@ -275,6 +275,44 @@ export interface RoadmapStage {
   items: RoadmapMilestone[]
 }
 
+export type RivenStatKey =
+  | 'baseDamage'
+  | 'multishot'
+  | 'critChance'
+  | 'critMultiplier'
+  | 'statusChance'
+  | 'fireRate'
+  | 'heat'
+  | 'cold'
+  | 'electricity'
+  | 'toxin'
+  | 'impact'
+  | 'puncture'
+  | 'slash'
+
+export interface CustomRivenConfig {
+  enabled: boolean
+  name?: string
+  stats: { key: RivenStatKey; percent: number }[]
+}
+
+export type ArchonShardColor = 'crimson' | 'amber' | 'azure' | 'violet' | 'topaz' | 'emerald'
+
+export interface ArchonShardBonusDef {
+  id: string
+  label: BilingualText
+  normalVal: number
+  tauVal: number
+  statKey?: 'abilityStrength' | 'abilityDuration' | 'flatHealth' | 'flatShield' | 'flatArmor' | 'flatEnergy'
+  unit: '%' | ''
+}
+
+export interface EquippedArchonShard {
+  color: ArchonShardColor
+  bonusId: string
+  tauforged: boolean
+}
+
 export interface SavedBuild {
   id: string
   name: string
@@ -288,6 +326,8 @@ export interface SavedBuild {
   auraPolarityOverride?: Polarity | null
   arcaneIds?: (string | null)[]
   maxStacks?: boolean
+  riven?: CustomRivenConfig | null
+  archonShards?: (EquippedArchonShard | null)[]
   updatedAt: number
 }
 
