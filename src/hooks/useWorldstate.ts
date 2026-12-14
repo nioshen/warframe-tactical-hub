@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { WorldstateData, WorldstateFissure } from '../types/warframe'
+import type { WorldstateCycle, WorldstateData, WorldstateFissure } from '../types/warframe'
 
 const API_URL = 'https://api.warframestat.us/pc/?language=en'
 
@@ -35,16 +35,36 @@ function computeVallisFallback(): { state: string; timeLeft: string; isWarm: boo
   }
 }
 
+function computeDuviriFallback(): WorldstateCycle {
+  const moods = ['joy', 'anger', 'envy', 'sorrow', 'fear']
+  const periodSec = 7200
+  const nowSec = Math.floor(Date.now() / 1000)
+  const moodIdx = Math.floor(nowSec / periodSec) % moods.length
+  const remaining = periodSec - (nowSec % periodSec)
+  const hours = Math.floor(remaining / 3600)
+  const mins = Math.floor((remaining % 3600) / 60)
+  const secs = remaining % 60
+  return {
+    state: moods[moodIdx],
+    timeLeft:
+      hours > 0
+        ? `${hours}h ${String(mins).padStart(2, '0')}m`
+        : `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`,
+  }
+}
+
 function buildFallbackWorldstate(): WorldstateData {
   const vallis = computeVallisFallback()
   return {
     cetusCycle: { state: 'day', timeLeft: '--:--', isDay: true },
     vallisCycle: vallis,
     cambionCycle: { state: 'fass', timeLeft: '--:--' },
+    duviriCycle: computeDuviriFallback(),
     fissures: [],
     sortie: null,
     archonHunt: null,
     voidTrader: null,
+    arbitration: null,
     lastUpdated: Date.now(),
     isFallback: true,
   }
@@ -100,6 +120,47 @@ export function useWorldstate() {
           timeLeft: String(raw.cambionCycle?.timeLeft ?? '--:--'),
           expiry: raw.cambionCycle?.expiry,
         },
+        duviriCycle: raw.duviriCycle
+          ? {
+              state: String(raw.duviriCycle.state ?? 'joy'),
+              expiry: raw.duviriCycle.expiry,
+              timeLeft: String(
+                raw.duviriCycle.timeLeft || formatCountdown(raw.duviriCycle.expiry)
+              ),
+            }
+          : computeDuviriFallback(),
+        zarimanCycle: raw.zarimanCycle
+          ? {
+              state: String(raw.zarimanCycle.state ?? 'corpus'),
+              isCorpus: Boolean(raw.zarimanCycle.isCorpus),
+              expiry: raw.zarimanCycle.expiry,
+              timeLeft: String(
+                raw.zarimanCycle.timeLeft || formatCountdown(raw.zarimanCycle.expiry)
+              ),
+            }
+          : undefined,
+        calendar1999: raw.calendar?.season
+          ? {
+              season: String(raw.calendar.season),
+              yearIteration: Number(raw.calendar.yearIteration ?? 1),
+              expiry: raw.calendar.expiry,
+              timeLeft: formatCountdown(raw.calendar.expiry),
+            }
+          : undefined,
+        arbitration:
+          raw.arbitration &&
+          raw.arbitration.node &&
+          raw.arbitration.node !== 'SolNode000' &&
+          raw.arbitration.type &&
+          raw.arbitration.type !== 'Unknown'
+            ? {
+                node: String(raw.arbitration.node),
+                type: String(raw.arbitration.type),
+                enemy: String(raw.arbitration.enemy ?? ''),
+                expiry: raw.arbitration.expiry,
+                timeLeft: formatCountdown(raw.arbitration.expiry),
+              }
+            : null,
         fissures,
         sortie: raw.sortie
           ? {
@@ -179,6 +240,38 @@ export function useWorldstate() {
       ...data.cambionCycle,
       timeLeft: data.cambionCycle.expiry ? formatCountdown(data.cambionCycle.expiry) : data.cambionCycle.timeLeft,
     },
+    duviriCycle: data.duviriCycle
+      ? {
+          ...data.duviriCycle,
+          timeLeft: data.duviriCycle.expiry
+            ? formatCountdown(data.duviriCycle.expiry)
+            : computeDuviriFallback().timeLeft,
+        }
+      : computeDuviriFallback(),
+    zarimanCycle: data.zarimanCycle
+      ? {
+          ...data.zarimanCycle,
+          timeLeft: data.zarimanCycle.expiry
+            ? formatCountdown(data.zarimanCycle.expiry)
+            : data.zarimanCycle.timeLeft,
+        }
+      : undefined,
+    calendar1999: data.calendar1999
+      ? {
+          ...data.calendar1999,
+          timeLeft: data.calendar1999.expiry
+            ? formatCountdown(data.calendar1999.expiry)
+            : data.calendar1999.timeLeft,
+        }
+      : undefined,
+    arbitration: data.arbitration
+      ? {
+          ...data.arbitration,
+          timeLeft: data.arbitration.expiry
+            ? formatCountdown(data.arbitration.expiry)
+            : data.arbitration.timeLeft,
+        }
+      : null,
     fissures: data.fissures.map((f) => ({
       ...f,
       eta: f.expiry ? formatCountdown(f.expiry) : f.eta,

@@ -161,8 +161,12 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   const applyThemeMeta = useCallback((next: ThemeMode) => {
     document.documentElement.dataset.theme = next
-    const meta = document.querySelector('meta[name="color-scheme"]')
-    if (meta) meta.setAttribute('content', next)
+    const schemeMeta = document.querySelector('meta[name="color-scheme"]')
+    if (schemeMeta) schemeMeta.setAttribute('content', next)
+    const themeColorMeta = document.querySelector('meta[name="theme-color"]')
+    if (themeColorMeta) {
+      themeColorMeta.setAttribute('content', next === 'light' ? '#f4f6f9' : '#090d16')
+    }
     try {
       localStorage.setItem(STORAGE_KEYS.theme, next)
     } catch {}

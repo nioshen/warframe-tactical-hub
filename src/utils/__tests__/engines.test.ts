@@ -30,7 +30,13 @@ import {
   getCritTierMeta,
   getModConflict,
 } from '../simulator'
-import { decodeSyncPayload, encodeSyncPayload, mergeUserData, type UserSyncState } from '../syncCodec'
+import {
+  QR_SAFE_CHAR_LIMIT,
+  decodeSyncPayload,
+  encodeSyncPayload,
+  mergeUserData,
+  type UserSyncState,
+} from '../syncCodec'
 
 const warframes = warframesData as unknown as CatalogWarframe[]
 const weapons = weaponsData as unknown as CatalogWeapon[]
@@ -374,11 +380,14 @@ describe('Market Snapshot Integrity', () => {
     const snap = marketData as unknown as MarketSnapshot
     expect(snap.source).toBe('warframe.market')
     expect(snap.primeSets.length).toBeGreaterThan(10)
-    expect(Object.keys(snap.items).length).toBeGreaterThan(20)
+    expect(Object.keys(snap.items).length).toBeGreaterThan(40)
     for (const ps of snap.primeSets) {
       expect(ps.avgPlat).toBeGreaterThan(0)
       expect(ps.ducatsPerPlat).toBeGreaterThan(0)
     }
+
+    const arcaneIds = CATALOG_ARCANES.map((a) => a.id)
+    expect(new Set(arcaneIds).size).toBe(arcaneIds.length)
 
     const est = estimateBuildMarketCost({
       itemId: 'revenant-prime',
@@ -480,5 +489,42 @@ describe('Share & Sync Codecs', () => {
     expect(merged.bookmarkedIds).toEqual(['eidolon-trio', 'profit-taker'])
     expect(merged.masteryMap?.['warframe:revenant-prime']).toBe('mastered')
     expect(merged.masteryMap?.['weapon:laetum']).toBe('owned')
+  })
+
+  it('gracefully trims oversized QR sync payloads below QR_SAFE_CHAR_LIMIT', () => {
+    const hugeMastery: Record<string, 'mastered'> = {}
+    for (const wf of warframes) hugeMastery[`warframe:${wf.id}`] = 'mastered'
+    for (const wp of weapons.slice(0, 400)) hugeMastery[`weapon:${wp.id}`] = 'mastered'
+
+    const hugeBuilds = Array.from({ length: 12 }, (_, idx) => ({
+      id: `b-${idx}`,
+      name: `Custom Long Build Name ${idx} With Extra Detail`,
+      itemId: 'revenant-prime',
+      itemKind: 'warframe' as const,
+      hasPotato: true,
+      auraOrStanceId: 'growing-power',
+      exilusId: 'sure-footed',
+      slotModIds: ['blind-rage', 'transient-fortitude', 'primed-continuity', 'narrow-minded', 'primed-flow', 'rolling-guard', 'equilibrium', 'augur-secrets'],
+      slotPolarities: ['madurai', 'madurai', 'madurai', 'vazarin', 'naramon', 'vazarin', null, null] as any,
+      updatedAt: Date.now() + idx,
+    }))
+
+    const trimmed = encodeSyncPayload(
+      {
+        v: 1,
+        lang: 'zh',
+        theme: 'dark',
+        playerFilter: { stage: 'steel_path', party: 'squad', hasLootFrame: true },
+        farmingList: [],
+        bookmarkedIds: [],
+        completedRoadmapIds: [],
+        savedBuilds: hugeBuilds,
+        masteryMap: hugeMastery,
+      },
+      true
+    )
+
+    expect(trimmed.trimmedBuilds).toBe(true)
+    expect(trimmed.code.length).toBeLessThanOrEqual(QR_SAFE_CHAR_LIMIT)
   })
 })

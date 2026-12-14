@@ -1,30 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeftRight,
-  Check,
   ClipboardPaste,
-  Coins,
   Flame,
-  Pin,
-  PinOff,
-  Plus,
   RotateCcw,
-  Save,
   Search,
-  Share2,
-  ShieldOff,
-  SlidersHorizontal,
-  Sparkles,
-  Target,
-  Trash2,
   Zap,
 } from 'lucide-react'
 import { CATALOG_ARCANES } from '../../data/curated/arcanes'
 import { getIncarnonProfile } from '../../data/curated/incarnons'
-import { getShardColorMeta } from '../../data/curated/shards'
 import { useAppStore } from '../../hooks/useAppStore'
 import { useMarketPrices } from '../../hooks/useMarketPrices'
-import { UI_STRINGS, pickText } from '../../i18n/translations'
+import { pickText } from '../../i18n/translations'
 import type {
   CatalogArcane,
   CatalogMod,
@@ -45,20 +32,14 @@ import {
   calculateWarframeStats,
   calculateWeaponStats,
   getCritTierMeta,
-  type ModdedWarframeStats,
-  type ModdedWeaponStats,
-  type TargetDpsResult,
 } from '../../utils/simulator'
 import { ModalDialog } from '../common/ModalDialog'
-import {
-  ElementIcon,
-  GearThumbnail,
-  PolarityGlyph,
-  getModRarityAccentClass,
-} from '../common/WarframeIcons'
+import { GearThumbnail } from '../common/WarframeIcons'
 import { BuildImportModal } from './BuildImportModal'
 import { ModPickerDialog } from './ModPickerDialog'
 import { ArchonShardModal, RivenEditorModal } from './RivenAndShardModals'
+import { SimulatorModGrid } from './SimulatorModGrid'
+import { SimulatorStatsCard, type PinnedBaselineState } from './SimulatorStatsCard'
 
 export function BuildSimulatorPanel() {
   const { lang, simulatorDraft, setSimulatorDraft, saveCustomBuild } = useAppStore()
@@ -101,12 +82,7 @@ export function BuildSimulatorPanel() {
 
   const [combatTarget, setCombatTarget] = useState<CombatTargetId>('dummy')
   const [fullArmorStrip, setFullArmorStrip] = useState(false)
-  const [pinnedBaseline, setPinnedBaseline] = useState<{
-    itemId: string
-    warframeStats?: ModdedWarframeStats
-    weaponStats?: ModdedWeaponStats
-    targetDps?: TargetDpsResult
-  } | null>(null)
+  const [pinnedBaseline, setPinnedBaseline] = useState<PinnedBaselineState | null>(null)
 
   const [copiedShare, setCopiedShare] = useState(false)
   const [savedNotice, setSavedNotice] = useState(false)
@@ -667,703 +643,71 @@ export function BuildSimulatorPanel() {
 
       {/* Main Split: Mod Grid (Left) + Live Stats (Right) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Mod Slots */}
-        <div className="lg:col-span-7 space-y-3">
-          {/* Top Special Slots: Aura/Stance + Exilus */}
-          <div className="grid grid-cols-2 gap-2.5">
-            {showAuraOrStance && (
-              <div className={`rounded-xl border border-border bg-card p-2.5 ${getModRarityAccentClass(auraOrStanceMod)}`}>
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-bold text-orokin">
-                    {itemKind === 'warframe' ? (lang === 'zh' ? '光環槽 Aura' : 'Aura') : (lang === 'zh' ? '架式槽 Stance' : 'Stance')}
-                  </span>
-                  <span className="inline-flex items-center gap-1 font-mono text-success">
-                    <span>+{capacity.auraBonus}</span>
-                    {auraPolOverride && <PolarityGlyph polarity={auraPolOverride} className="h-3 w-3" />}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setModPickerTarget({ type: itemKind === 'warframe' ? 'aura' : 'stance' })}
-                  className="mt-1.5 flex w-full items-center justify-between rounded-lg border border-border/70 bg-surface px-2.5 py-2 text-left text-xs hover:border-orokin"
-                >
-                  <span className="truncate font-semibold text-ink">
-                    {auraOrStanceMod
-                      ? (lang === 'zh' ? auraOrStanceMod.nameZh : auraOrStanceMod.nameEn)
-                      : (lang === 'zh' ? '點擊裝配...' : 'Tap to equip...')}
-                  </span>
-                  <Plus className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
-                </button>
-              </div>
-            )}
+        <SimulatorModGrid
+          lang={lang}
+          itemKind={itemKind}
+          showAuraOrStance={showAuraOrStance}
+          auraOrStanceMod={auraOrStanceMod}
+          auraPolOverride={auraPolOverride}
+          exilusMod={exilusMod}
+          slotModIds={slotModIds}
+          slotPolarities={slotPolarities}
+          modMap={modMap}
+          capacity={capacity}
+          swapMode={swapMode}
+          swapSourceIdx={swapSourceIdx}
+          arcaneIds={arcaneIds}
+          riven={riven}
+          activeIncarnonProfile={activeIncarnonProfile}
+          incarnonChoices={incarnonChoices}
+          archonShards={archonShards}
+          onOpenModPicker={setModPickerTarget}
+          onSlotTap={handleSlotTap}
+          onCyclePolarity={cyclePolarity}
+          onOpenArcanePicker={setArcanePickerSlot}
+          onRemoveArcane={(slotIdx) =>
+            setArcaneIds((prev) => prev.map((a, i) => (i === slotIdx ? null : a)))
+          }
+          onToggleRiven={() => setRiven((prev) => ({ ...prev, enabled: !prev.enabled }))}
+          onOpenRivenEditor={() => setRivenEditorOpen(true)}
+          onSelectIncarnon={(tier, optionId) =>
+            setIncarnonChoices((prev) => ({ ...prev, [String(tier)]: optionId }))
+          }
+          onOpenShardPicker={setShardPickerSlot}
+        />
 
-            <div className={`rounded-xl border border-border bg-card p-2.5 ${getModRarityAccentClass(exilusMod)}`}>
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="font-bold text-void">{lang === 'zh' ? '特殊功能槽 Exilus' : 'Exilus Slot'}</span>
-                <span className="font-mono text-ink-muted">-{capacity.exilusDrain}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setModPickerTarget({ type: 'exilus' })}
-                className="mt-1.5 flex w-full items-center justify-between rounded-lg border border-border/70 bg-surface px-2.5 py-2 text-left text-xs hover:border-orokin"
-              >
-                <span className="truncate font-semibold text-ink">
-                  {exilusMod
-                    ? (lang === 'zh' ? exilusMod.nameZh : exilusMod.nameEn)
-                    : (lang === 'zh' ? '點擊裝配...' : 'Tap to equip...')}
-                </span>
-                <Plus className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-
-          {/* 8 Main Mod Slots */}
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            {slotModIds.map((mId, idx) => {
-              const mod = mId ? modMap.get(mId) : null
-              const slotPol = slotPolarities[idx]
-              const drain = capacity.slotDrains[idx]
-              const isMatch = Boolean(mod && slotPol && (slotPol === 'universal' || mod.polarity === slotPol))
-              const isMismatch = Boolean(mod && slotPol && slotPol !== 'universal' && mod.polarity !== slotPol)
-
-              const isSwapSelected = swapMode && swapSourceIdx === idx
-
-              return (
-                <div
-                  key={idx}
-                  className={`flex flex-col justify-between rounded-xl border p-2.5 transition-colors ${getModRarityAccentClass(mod)} ${
-                    isSwapSelected
-                      ? 'border-void ring-2 ring-void bg-void/10'
-                      : mod
-                        ? 'border-orokin/50 bg-card'
-                        : 'border-border/70 bg-card/60'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <button
-                      type="button"
-                      onClick={() => cyclePolarity(idx)}
-                      title={lang === 'zh' ? '點擊切換槽位極化 (Forma)' : 'Cycle slot polarity (Forma)'}
-                      className="inline-flex items-center justify-center rounded border border-border bg-surface px-1.5 py-0.5 text-ink hover:border-orokin"
-                    >
-                      <PolarityGlyph polarity={slotPol} className="h-3.5 w-3.5" />
-                    </button>
-                    <span
-                      className={`font-mono text-xs font-bold ${
-                        isMatch ? 'text-success' : isMismatch ? 'text-danger' : 'text-ink-muted'
-                      }`}
-                    >
-                      {mod ? `-${drain}` : '—'}
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => handleSlotTap(idx)}
-                    className="mt-2 flex min-h-[48px] w-full flex-col justify-center rounded-lg border border-border/60 bg-surface/80 px-2 py-1.5 text-left hover:border-orokin"
-                  >
-                    {mod ? (
-                      <>
-                        <span className="truncate text-xs font-bold text-ink">
-                          {lang === 'zh' ? mod.nameZh : mod.nameEn}
-                        </span>
-                        <span className="truncate text-[10px] text-ink-muted">
-                          {mod.nameZh !== mod.nameEn ? (lang === 'zh' ? mod.nameEn : mod.nameZh) : (mod.statsTextEn[0] ?? '')}
-                        </span>
-                      </>
-                    ) : (
-                      <span className="flex items-center justify-center gap-1 text-[11px] text-ink-muted">
-                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{lang === 'zh' ? `槽位 ${idx + 1}` : `Slot ${idx + 1}`}</span>
-                      </span>
-                    )}
-                  </button>
-                </div>
-              )
-            })}
-          </div>
-          <p className="text-[11px] text-ink-muted">
-            {lang === 'zh'
-              ? '操作提示：點擊卡片開啟底部 Mod 選擇器；點擊左上角極性符號（○ / V / D / —）可進行 Forma 極化試算。系統將依槽位順序自動合成複合元素。'
-              : 'Tip: Tap any card slot to pick a Mod; tap polarity symbol (○ / V / D / —) for Forma. Elements auto-combine in slot order.'}
-          </p>
-
-          {/* Arcane Slots + Custom Riven (for Weapons) */}
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {(itemKind === 'warframe' ? [0, 1] : [0]).map((slotIdx) => {
-              const arcId = arcaneIds[slotIdx] ?? null
-              const arc = arcId ? CATALOG_ARCANES.find((a) => a.id === arcId) : null
-              return (
-                <div key={slotIdx} className="rounded-xl border border-border bg-card p-2.5">
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-bold text-void">
-                      {lang === 'zh' ? `賦能槽 ${slotIdx + 1} (Arcane)` : `Arcane Slot ${slotIdx + 1}`}
-                    </span>
-                    {arc && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setArcaneIds((prev) => prev.map((a, i) => (i === slotIdx ? null : a)))
-                        }
-                        aria-label="Remove Arcane"
-                        className="text-ink-muted hover:text-danger"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setArcanePickerSlot(slotIdx)}
-                    className="mt-1.5 flex w-full items-center justify-between rounded-lg border border-border/70 bg-surface px-2.5 py-2 text-left text-xs hover:border-orokin"
-                  >
-                    <div className="min-w-0">
-                      <div className="truncate font-semibold text-ink">
-                        {arc
-                          ? pickText(arc.name, lang)
-                          : (lang === 'zh' ? '點擊裝配賦能...' : 'Tap to equip Arcane...')}
-                      </div>
-                      {arc && (
-                        <div className="truncate text-[10px] text-ink-muted">
-                          {pickText(arc.maxRankDesc, lang)}
-                        </div>
-                      )}
-                    </div>
-                    <Plus className="ml-2 h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
-                  </button>
-                </div>
-              )
-            })}
-
-            {itemKind === 'weapon' && (
-              <div className="rounded-xl border border-border bg-card p-2.5">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-bold text-purple-700 dark:text-purple-300">
-                    {lang === 'zh' ? '自訂裂罅紫卡 (Custom Riven)' : 'Custom Riven Mod'}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setRiven((prev) => ({ ...prev, enabled: !prev.enabled }))}
-                    className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                      riven.enabled
-                        ? 'bg-purple-500/20 text-purple-700 dark:text-purple-300'
-                        : 'bg-surface text-ink-muted'
-                    }`}
-                  >
-                    {riven.enabled ? 'ON' : 'OFF'}
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setRivenEditorOpen(true)}
-                  className="mt-1.5 flex w-full items-center justify-between rounded-lg border border-border/70 bg-surface px-2.5 py-2 text-left text-xs hover:border-orokin"
-                >
-                  <div className="min-w-0">
-                    <div className="truncate font-semibold text-ink">
-                      {riven.enabled && riven.stats.length > 0
-                        ? riven.stats.map((s) => `${s.percent > 0 ? '+' : ''}${s.percent}% ${s.key}`).join(' · ')
-                        : (lang === 'zh' ? '點擊設定紫卡詞條...' : 'Tap to set Riven stats...')}
-                    </div>
-                  </div>
-                  <SlidersHorizontal className="ml-2 h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Incarnon Evolutions Panel (when supported weapon selected) */}
-          {itemKind === 'weapon' && activeIncarnonProfile && (
-            <div className="rounded-xl border border-orokin/40 bg-card p-3 space-y-2.5">
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="flex items-center gap-1.5 font-bold text-orokin-bright">
-                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{lang === 'zh' ? '靈化進化階梯 (Incarnon Evolutions)' : 'Incarnon Evolutions'}</span>
-                </span>
-                <span className="text-[11px] text-ink-muted">
-                  {lang === 'zh' ? '基礎數值優先加成（Mod 前計算）' : 'Applied to base stats before Mods'}
-                </span>
-              </div>
-              <div className="space-y-2">
-                {activeIncarnonProfile.tiers.map((tier) => {
-                  const selectedOptId =
-                    incarnonChoices[String(tier.tier)] ??
-                    activeIncarnonProfile.defaultSelections[String(tier.tier)]
-                  const activeOpt = tier.options.find((o) => o.id === selectedOptId) ?? tier.options[0]
-                  return (
-                    <div key={tier.tier} className="rounded-lg border border-border/60 bg-surface/60 p-2 space-y-1.5">
-                      <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <span className="text-[11px] font-bold text-void">
-                          {pickText(tier.label, lang)}
-                        </span>
-                        <div className="flex flex-wrap gap-1">
-                          {tier.options.map((opt) => {
-                            const isSelected = opt.id === selectedOptId
-                            return (
-                              <button
-                                key={opt.id}
-                                type="button"
-                                onClick={() =>
-                                  setIncarnonChoices((prev) => ({
-                                    ...prev,
-                                    [String(tier.tier)]: opt.id,
-                                  }))
-                                }
-                                className={`rounded-lg border px-2 py-0.5 text-[11px] font-medium transition-colors ${
-                                  isSelected
-                                    ? 'border-orokin bg-orokin text-on-orokin font-semibold'
-                                    : 'border-border bg-card text-ink-muted hover:text-ink'
-                                }`}
-                              >
-                                {pickText(opt.name, lang)}
-                              </button>
-                            )
-                          })}
-                        </div>
-                      </div>
-                      {activeOpt && (
-                        <p className="text-[11px] text-ink-muted">{pickText(activeOpt.desc, lang)}</p>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* 5-Slot Archon Shards Bar (Warframe only) */}
-          {itemKind === 'warframe' && (
-            <div className="rounded-xl border border-border bg-card p-3 space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-orokin-bright">
-                  {lang === 'zh'
-                    ? `執政官源力石 (${archonShards.filter(Boolean).length}/5)`
-                    : `Archon Shards (${archonShards.filter(Boolean).length}/5)`}
-                </span>
-                <span className="text-[11px] text-ink-muted">
-                  {lang === 'zh' ? '點擊槽位選色與 Tau 鑄造' : 'Tap any slot to equip'}
-                </span>
-              </div>
-              <div className="grid grid-cols-5 gap-1.5">
-                {archonShards.map((shard, sIdx) => {
-                  const meta = shard ? getShardColorMeta(shard.color) : null
-                  const bonus = meta?.bonuses.find((b) => b.id === shard?.bonusId)
-                  const val = shard && bonus ? (shard.tauforged ? bonus.tauVal : bonus.normalVal) : null
-                  return (
-                    <button
-                      key={sIdx}
-                      type="button"
-                      onClick={() => setShardPickerSlot(sIdx)}
-                      className={`flex flex-col items-center justify-center rounded-xl border p-2 text-center transition-colors ${
-                        meta ? `${meta.borderClass} bg-surface` : 'border-dashed border-border bg-surface/50 text-ink-muted hover:border-orokin'
-                      }`}
-                    >
-                      <span
-                        className={`h-3.5 w-3.5 rounded-full ${
-                          meta ? meta.dotClass : 'border border-border/80 bg-transparent'
-                        }`}
-                      />
-                      <span className="mt-1 truncate max-w-full text-[10px] font-semibold">
-                        {shard && bonus ? `${shard.tauforged ? '★' : ''}+${val}${bonus.unit}` : `#${sIdx + 1}`}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Live Stats Comparison Panel */}
-        <div className="lg:col-span-5 space-y-3">
-          <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="flex items-center gap-1.5 text-sm font-bold text-orokin-bright">
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-                <span>{lang === 'zh' ? '即時配卡數值試算' : 'Live Calculated Stats'}</span>
-              </h3>
-
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPinnedBaseline({
-                      itemId,
-                      warframeStats: wfModdedStats ?? undefined,
-                      weaponStats: wpModdedStats ?? undefined,
-                      targetDps: targetDpsResult ?? undefined,
-                    })
-                  }
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors ${
-                    pinnedBaseline && pinnedBaseline.itemId === itemId
-                      ? 'border-void bg-void/15 text-void'
-                      : 'border-border bg-surface text-ink-muted hover:border-orokin hover:text-ink'
-                  }`}
-                >
-                  <Pin className="h-3 w-3" aria-hidden="true" />
-                  <span>
-                    {pinnedBaseline && pinnedBaseline.itemId === itemId
-                      ? (lang === 'zh' ? '更新基準 A' : 'Update Pin A')
-                      : (lang === 'zh' ? '釘選基準 A' : 'Pin Baseline A')}
-                  </span>
-                </button>
-                {pinnedBaseline && pinnedBaseline.itemId === itemId && (
-                  <button
-                    type="button"
-                    onClick={() => setPinnedBaseline(null)}
-                    aria-label="Clear Baseline A"
-                    className="rounded-lg border border-border bg-surface p-1 text-ink-muted hover:text-danger"
-                  >
-                    <PinOff className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {pinnedBaseline && pinnedBaseline.itemId === itemId && (
-              <div className="rounded-xl border border-void/40 bg-void/10 px-3 py-2 text-[11px]">
-                <div className="font-bold text-void mb-1">
-                  {lang === 'zh' ? 'A/B 配卡即時對比 (目前 B vs 基準 A)' : 'A/B Comparison (Current B vs Pin A)'}
-                </div>
-                {itemKind === 'weapon' && wpModdedStats && pinnedBaseline.weaponStats && (
-                  <div className="flex flex-wrap gap-2 font-mono">
-                    {(() => {
-                      const bBurst = pinnedBaseline.weaponStats!.burstDps
-                      const dBurst = bBurst > 0 ? ((wpModdedStats.burstDps - bBurst) / bBurst) * 100 : 0
-                      const bSust = pinnedBaseline.weaponStats!.sustainedDps
-                      const dSust = bSust > 0 ? ((wpModdedStats.sustainedDps - bSust) / bSust) * 100 : 0
-                      const bTgt = pinnedBaseline.targetDps?.effectiveBurstDps ?? bBurst
-                      const curTgt = targetDpsResult?.effectiveBurstDps ?? wpModdedStats.burstDps
-                      const dTgt = bTgt > 0 ? ((curTgt - bTgt) / bTgt) * 100 : 0
-                      return (
-                        <>
-                          <span className={dBurst > 0.05 ? 'text-success font-bold' : dBurst < -0.05 ? 'text-danger font-bold' : 'text-ink-muted'}>
-                            Burst: {dBurst > 0 ? '+' : ''}{dBurst.toFixed(1)}%
-                          </span>
-                          <span className={dSust > 0.05 ? 'text-success font-bold' : dSust < -0.05 ? 'text-danger font-bold' : 'text-ink-muted'}>
-                            Sust: {dSust > 0 ? '+' : ''}{dSust.toFixed(1)}%
-                          </span>
-                          <span className={dTgt > 0.05 ? 'text-success font-bold' : dTgt < -0.05 ? 'text-danger font-bold' : 'text-ink-muted'}>
-                            Target: {dTgt > 0 ? '+' : ''}{dTgt.toFixed(1)}%
-                          </span>
-                        </>
-                      )
-                    })()}
-                  </div>
-                )}
-                {itemKind === 'warframe' && wfModdedStats && pinnedBaseline.warframeStats && (
-                  <div className="flex flex-wrap gap-2 font-mono">
-                    {(() => {
-                      const bEhp = pinnedBaseline.warframeStats!.effectiveHp
-                      const dEhp = bEhp > 0 ? ((wfModdedStats.effectiveHp - bEhp) / bEhp) * 100 : 0
-                      const dStr = wfModdedStats.abilityStrength - pinnedBaseline.warframeStats!.abilityStrength
-                      const dDur = wfModdedStats.abilityDuration - pinnedBaseline.warframeStats!.abilityDuration
-                      return (
-                        <>
-                          <span className={dEhp > 0.05 ? 'text-success font-bold' : dEhp < -0.05 ? 'text-danger font-bold' : 'text-ink-muted'}>
-                            EHP: {dEhp > 0 ? '+' : ''}{dEhp.toFixed(1)}%
-                          </span>
-                          <span className={dStr > 0 ? 'text-success font-bold' : dStr < 0 ? 'text-danger font-bold' : 'text-ink-muted'}>
-                            STR: {dStr > 0 ? '+' : ''}{dStr}%
-                          </span>
-                          <span className={dDur > 0 ? 'text-success font-bold' : dDur < 0 ? 'text-danger font-bold' : 'text-ink-muted'}>
-                            DUR: {dDur > 0 ? '+' : ''}{dDur}%
-                          </span>
-                        </>
-                      )
-                    })()}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {selectedWarframe && wfBaseStats && wfModdedStats && (
-              <div className="space-y-2 text-xs">
-                {[
-                  { label: lang === 'zh' ? '生命值 Health' : 'Health', base: wfBaseStats.health, mod: wfModdedStats.health },
-                  { label: lang === 'zh' ? '護盾 Shield' : 'Shield', base: wfBaseStats.shield, mod: wfModdedStats.shield },
-                  { label: lang === 'zh' ? '護甲 Armor' : 'Armor', base: wfBaseStats.armor, mod: wfModdedStats.armor, suffix: ` (${wfModdedStats.armorDrPercent}% DR)` },
-                  { label: lang === 'zh' ? '有效生命 EHP' : 'Effective HP', base: wfBaseStats.effectiveHp, mod: wfModdedStats.effectiveHp },
-                  { label: lang === 'zh' ? '能量上限 Energy' : 'Energy', base: wfBaseStats.energy, mod: wfModdedStats.energy },
-                  { label: lang === 'zh' ? '技能強度 Strength' : 'Strength', base: wfBaseStats.abilityStrength, mod: wfModdedStats.abilityStrength, unit: '%' },
-                  { label: lang === 'zh' ? '技能持續 Duration' : 'Duration', base: wfBaseStats.abilityDuration, mod: wfModdedStats.abilityDuration, unit: '%' },
-                  { label: lang === 'zh' ? '技能效率 Efficiency' : 'Efficiency', base: wfBaseStats.abilityEfficiency, mod: wfModdedStats.abilityEfficiency, unit: '%' },
-                  { label: lang === 'zh' ? '技能範圍 Range' : 'Range', base: wfBaseStats.abilityRange, mod: wfModdedStats.abilityRange, unit: '%' },
-                ].map((row) => {
-                  const diff = row.mod - row.base
-                  return (
-                    <div key={row.label} className="flex items-center justify-between border-b border-border/40 pb-1.5">
-                      <span className="text-ink-muted">{row.label}</span>
-                      <div className="font-mono font-semibold text-ink">
-                        <span>{row.mod}{row.unit ?? ''}{row.suffix ?? ''}</span>
-                        {diff !== 0 && (
-                          <span className={`ml-2 text-[11px] ${diff > 0 ? 'text-success' : 'text-danger'}`}>
-                            ({diff > 0 ? '+' : ''}{diff}{row.unit ?? ''})
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  )
-                })}
-                {wfModdedStats.utilityNotes.length > 0 && (
-                  <div className="pt-2 flex flex-wrap gap-1.5">
-                    {wfModdedStats.utilityNotes.map((note) => (
-                      <span
-                        key={note.en}
-                        className="rounded-md border border-orokin/40 bg-orokin/10 px-2 py-0.5 text-[11px] font-medium text-orokin-bright"
-                      >
-                        {pickText(note, lang)}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {selectedWeapon && wpBaseStats && wpModdedStats && (
-              <div className="space-y-2 text-xs">
-                <div className="flex items-center justify-between border-b border-border/40 pb-1.5">
-                  <span className="text-ink-muted">{lang === 'zh' ? '單發總傷害 Total DMG' : 'Total Damage'}</span>
-                  <div className="font-mono font-semibold text-ink">
-                    <span>{wpModdedStats.totalDamagePerShot.toLocaleString()}</span>
-                    {wpModdedStats.totalDamagePerShot !== wpBaseStats.totalDamagePerShot && (
-                      <span className={`ml-2 text-[11px] ${wpModdedStats.totalDamagePerShot > wpBaseStats.totalDamagePerShot ? 'text-success' : 'text-danger'}`}>
-                        ({wpModdedStats.totalDamagePerShot > wpBaseStats.totalDamagePerShot ? '+' : ''}
-                        {(Math.round((wpModdedStats.totalDamagePerShot - wpBaseStats.totalDamagePerShot) * 10) / 10).toLocaleString()})
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between border-b border-border/40 pb-1.5">
-                  <span className="text-ink-muted">{lang === 'zh' ? '多重射擊 Multishot' : 'Multishot'}</span>
-                  <div className="font-mono font-semibold text-ink">
-                    <span>{wpModdedStats.multishot.toLocaleString()}</span>
-                    {wpModdedStats.multishot !== wpBaseStats.multishot && (
-                      <span className={`ml-2 text-[11px] ${wpModdedStats.multishot > wpBaseStats.multishot ? 'text-success' : 'text-danger'}`}>
-                        ({wpModdedStats.multishot > wpBaseStats.multishot ? '+' : ''}
-                        {(Math.round((wpModdedStats.multishot - wpBaseStats.multishot) * 10) / 10).toLocaleString()})
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between border-b border-border/40 pb-1.5">
-                  <span className="text-ink-muted">{lang === 'zh' ? '暴擊率 Crit Chance' : 'Crit Chance'}</span>
-                  <div className="flex items-center gap-1.5 font-mono font-semibold">
-                    {critTierMeta && (
-                      <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${critTierMeta.badgeClass}`}>
-                        {lang === 'zh' ? critTierMeta.labelZh : critTierMeta.labelEn}
-                      </span>
-                    )}
-                    <span className={critTierMeta?.colorClass ?? 'text-ink'}>
-                      {(Math.round(wpModdedStats.critChance * 1000) / 10).toLocaleString()}%
-                    </span>
-                    {Math.round((wpModdedStats.critChance - wpBaseStats.critChance) * 1000) !== 0 && (
-                      <span className={`text-[11px] ${wpModdedStats.critChance > wpBaseStats.critChance ? 'text-success' : 'text-danger'}`}>
-                        ({wpModdedStats.critChance > wpBaseStats.critChance ? '+' : ''}
-                        {(Math.round((wpModdedStats.critChance - wpBaseStats.critChance) * 1000) / 10).toLocaleString()}%)
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {[
-                  { label: lang === 'zh' ? '暴擊倍率 Crit Mult' : 'Crit Multiplier', base: wpBaseStats.critMultiplier, mod: wpModdedStats.critMultiplier, unit: 'x' },
-                  { label: lang === 'zh' ? '觸發機率 Status' : 'Status Chance', base: Math.round(wpBaseStats.statusChance * 1000) / 10, mod: Math.round(wpModdedStats.statusChance * 1000) / 10, unit: '%' },
-                  { label: lang === 'zh' ? '射速 / 攻速 Rate' : 'Fire Rate', base: wpBaseStats.fireRate, mod: wpModdedStats.fireRate },
-                  { label: lang === 'zh' ? '爆發秒傷 Burst DPS' : 'Burst DPS', base: wpBaseStats.burstDps, mod: wpModdedStats.burstDps, highlight: true },
-                  { label: lang === 'zh' ? '持續秒傷 Sustained DPS' : 'Sustained DPS', base: wpBaseStats.sustainedDps, mod: wpModdedStats.sustainedDps, highlight: true },
-                ].map((row) => {
-                  const diff = Math.round((row.mod - row.base) * 10) / 10
-                  return (
-                    <div key={row.label} className="flex items-center justify-between border-b border-border/40 pb-1.5">
-                      <span className={row.highlight ? 'font-bold text-ink' : 'text-ink-muted'}>{row.label}</span>
-                      <div className={`font-mono font-semibold ${row.highlight ? 'text-orokin-bright' : 'text-ink'}`}>
-                        <span>{row.mod.toLocaleString()}{row.unit ?? ''}</span>
-                        {diff !== 0 && (
-                          <span className={`ml-2 text-[11px] ${diff > 0 ? 'text-success' : 'text-danger'}`}>
-                            ({diff > 0 ? '+' : ''}{diff.toLocaleString()}{row.unit ?? ''})
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  )
-                })}
-
-                {/* Target Simulation DPS Box */}
-                {targetDpsResult && (
-                  <div className="mt-2 rounded-xl border border-orokin/40 bg-surface/80 p-3 space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="flex items-center gap-1.5 text-xs font-bold text-orokin-bright">
-                        <Target className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{lang === 'zh' ? '實戰目標 DPS 模擬 (Target Sim)' : 'Target Combat DPS Sim'}</span>
-                      </span>
-                      {(combatTarget === 'sp_grineer' || combatTarget === 'scaldra_1999') && (
-                        <button
-                          type="button"
-                          onClick={() => setFullArmorStrip((s) => !s)}
-                          className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10px] font-bold ${
-                            fullArmorStrip
-                              ? 'border-success bg-success/15 text-success'
-                              : 'border-border bg-card text-ink-muted hover:text-ink'
-                          }`}
-                        >
-                          <ShieldOff className="h-3 w-3" aria-hidden="true" />
-                          <span>{lang === 'zh' ? '全剝甲 100%' : 'Full Strip 100%'}</span>
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-                      {([
-                        { id: 'dummy', zh: '無甲木樁', en: 'Dummy' },
-                        { id: 'sp_grineer', zh: 'SP Grineer', en: 'SP Grineer' },
-                        { id: 'sp_corpus', zh: 'SP Corpus', en: 'SP Corpus' },
-                        { id: 'scaldra_1999', zh: '1999 熾蛇軍', en: '1999 Scaldra' },
-                      ] as const).map((tgt) => (
-                        <button
-                          key={tgt.id}
-                          type="button"
-                          onClick={() => setCombatTarget(tgt.id)}
-                          className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors ${
-                            combatTarget === tgt.id
-                              ? 'border-orokin bg-orokin text-on-orokin'
-                              : 'border-border bg-card text-ink-muted hover:text-ink'
-                          }`}
-                        >
-                          {lang === 'zh' ? tgt.zh : tgt.en}
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2 text-xs">
-                      <div className="rounded-lg border border-border/60 bg-card px-2.5 py-1.5">
-                        <div className="text-[10px] text-ink-muted">{lang === 'zh' ? '實戰有效爆發 DPS' : 'Effective Burst'}</div>
-                        <div className="font-mono text-sm font-bold text-orokin-bright">
-                          {targetDpsResult.effectiveBurstDps.toLocaleString()}
-                        </div>
-                      </div>
-                      <div className="rounded-lg border border-border/60 bg-card px-2.5 py-1.5">
-                        <div className="text-[10px] text-ink-muted">{lang === 'zh' ? '實戰有效持續 DPS' : 'Effective Sustained'}</div>
-                        <div className="font-mono text-sm font-bold text-ink">
-                          {targetDpsResult.effectiveSustainedDps.toLocaleString()}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                      {targetDpsResult.armorDrPercent > 0 && (
-                        <span className="rounded border border-danger/40 bg-danger/10 px-1.5 py-0.5 font-mono text-danger">
-                          {lang === 'zh' ? `剩餘護甲減傷 -${targetDpsResult.armorDrPercent}%` : `Armor DR -${targetDpsResult.armorDrPercent}%`}
-                        </span>
-                      )}
-                      {targetDpsResult.activeModifiers.map((m) => (
-                        <span key={m.en} className="rounded border border-void/40 bg-void/10 px-1.5 py-0.5 font-medium text-void">
-                          {pickText(m, lang)}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Auto-Combined Elemental Breakdown */}
-                <div className="pt-2 border-t border-border/40 space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px] text-ink-muted">
-                    <span>{lang === 'zh' ? '自動合成傷害分布 (依槽位順序)' : 'Auto-Combined Damage (Slot Order)'}</span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {wpModdedStats.combinedElements.map((el) => (
-                      <span
-                        key={el.id}
-                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
-                          el.isCombined
-                            ? 'border-orokin/50 bg-orokin/10 text-orokin-bright'
-                            : 'border-border bg-surface text-void'
-                        }`}
-                      >
-                        <ElementIcon element={el.id} className="h-3.5 w-3.5" />
-                        <span>{lang === 'zh' ? el.zh : el.en}: {el.amount}</span>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                {wpModdedStats.incarnonNotes.length > 0 && (
-                  <div className="pt-1.5 flex flex-wrap gap-1.5">
-                    {wpModdedStats.incarnonNotes.map((note) => (
-                      <span
-                        key={note.en}
-                        className="rounded-md border border-void/40 bg-void/10 px-2 py-0.5 text-[11px] font-medium text-void"
-                      >
-                        {pickText(note, lang)}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {buildMarketCost.totalPlat > 0 && (
-              <div className="rounded-xl border border-orokin/35 bg-surface/70 p-2.5 space-y-1.5 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 font-bold text-orokin-bright">
-                    <Coins className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>
-                      {lang === 'zh'
-                        ? `配卡市場參考估價 (~${buildMarketCost.totalPlat}p)`
-                        : `Market Reference Cost (~${buildMarketCost.totalPlat}p)`}
-                    </span>
-                  </span>
-                  <span className="text-[10px] text-ink-muted">
-                    {lang === 'zh' ? '(未升滿單張均價)' : '(Unranked snapshot)'}
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-1">
-                  {buildMarketCost.pricedItems.map((pi) => (
-                    <a
-                      key={`${pi.kind}-${pi.id}`}
-                      href={`https://warframe.market/items/${pi.slug}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] text-ink hover:border-orokin"
-                    >
-                      {pi.id} ~{pi.avgPlat}p
-                    </a>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Save & Share Actions */}
-            <div className="flex flex-wrap gap-2 pt-2">
-              <button
-                type="button"
-                onClick={handleSaveBuild}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-orokin px-3 py-2 text-xs font-semibold text-on-orokin hover:bg-orokin-bright"
-              >
-                {savedNotice ? <Check className="h-4 w-4" aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />}
-                <span>
-                  {savedNotice
-                    ? (lang === 'zh' ? '已存至我的配卡!' : 'Saved!')
-                    : pickText(UI_STRINGS.actions.saveBuild, lang)}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleShareUrl}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-orokin"
-              >
-                {copiedShare ? <Check className="h-4 w-4 text-success" aria-hidden="true" /> : <Share2 className="h-4 w-4 text-void" aria-hidden="true" />}
-                <span>
-                  {copiedShare
-                    ? (lang === 'zh' ? '已複製網址!' : 'Link Copied!')
-                    : pickText(UI_STRINGS.actions.shareLink, lang)}
-                </span>
-              </button>
-            </div>
-          </div>
-        </div>
+        <SimulatorStatsCard
+          lang={lang}
+          itemId={itemId}
+          itemKind={itemKind}
+          hasWarframe={Boolean(selectedWarframe)}
+          wfBaseStats={wfBaseStats}
+          wfModdedStats={wfModdedStats}
+          hasWeapon={Boolean(selectedWeapon)}
+          wpBaseStats={wpBaseStats}
+          wpModdedStats={wpModdedStats}
+          critTierMeta={critTierMeta}
+          combatTarget={combatTarget}
+          onSelectTarget={setCombatTarget}
+          fullArmorStrip={fullArmorStrip}
+          onToggleArmorStrip={() => setFullArmorStrip((s) => !s)}
+          targetDpsResult={targetDpsResult}
+          pinnedBaseline={pinnedBaseline}
+          onPinBaseline={() =>
+            setPinnedBaseline({
+              itemId,
+              warframeStats: wfModdedStats ?? undefined,
+              weaponStats: wpModdedStats ?? undefined,
+              targetDps: targetDpsResult ?? undefined,
+            })
+          }
+          onClearBaseline={() => setPinnedBaseline(null)}
+          buildMarketCost={buildMarketCost}
+          savedNotice={savedNotice}
+          copiedShare={copiedShare}
+          onSaveBuild={handleSaveBuild}
+          onShareUrl={handleShareUrl}
+        />
       </div>
 
       {/* Item Picker Dialog */}

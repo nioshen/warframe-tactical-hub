@@ -90,6 +90,73 @@ export function WorldstatePanel({
         </div>
       </div>
 
+      {/* Duviri, Zariman, 1999 Calendar & Arbitration Strip */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {worldstate.duviriCycle && (
+          <div className="rounded-2xl border border-border bg-card p-3.5">
+            <div className="text-xs text-ink-muted">{lang === 'zh' ? '雙衍王境 (Duviri Mood)' : 'Duviri Cycle'}</div>
+            <div className="mt-1 text-lg font-bold capitalize text-orokin-bright">
+              {(() => {
+                const moodMap: Record<string, string> = {
+                  joy: '喜悅 Joy',
+                  anger: '憤怒 Anger',
+                  envy: '嫉妒 Envy',
+                  sorrow: '悲傷 Sorrow',
+                  fear: '恐懼 Fear',
+                }
+                const s = worldstate.duviriCycle.state.toLowerCase()
+                return lang === 'zh' ? (moodMap[s] ?? s) : s
+              })()}
+            </div>
+            <div className="mt-1 font-mono text-sm text-ink">{worldstate.duviriCycle.timeLeft}</div>
+          </div>
+        )}
+
+        {worldstate.zarimanCycle && (
+          <div className="rounded-2xl border border-border bg-card p-3.5">
+            <div className="text-xs text-ink-muted">{lang === 'zh' ? '扎日曼駐軍 (Zariman)' : 'Zariman Cycle'}</div>
+            <div className={`mt-1 text-lg font-bold ${worldstate.zarimanCycle.isCorpus ? 'text-sky-700 dark:text-sky-300' : 'text-amber-700 dark:text-amber-300'}`}>
+              {worldstate.zarimanCycle.isCorpus
+                ? (lang === 'zh' ? 'Corpus 佔領' : 'Corpus')
+                : (lang === 'zh' ? 'Grineer 佔領' : 'Grineer')}
+            </div>
+            <div className="mt-1 font-mono text-sm text-ink">{worldstate.zarimanCycle.timeLeft}</div>
+          </div>
+        )}
+
+        {worldstate.calendar1999 && (
+          <div className="rounded-2xl border border-border bg-card p-3.5">
+            <div className="text-xs text-ink-muted">{lang === 'zh' ? '《1999》霍瓦尼亞季節' : '1999 Höllvania Season'}</div>
+            <div className="mt-1 text-lg font-bold text-void">
+              {(() => {
+                const seasonMap: Record<string, string> = {
+                  Spring: '春季 Spring',
+                  Summer: '夏季 Summer',
+                  Autumn: '秋季 Autumn',
+                  Winter: '冬季 Winter',
+                }
+                const s = worldstate.calendar1999.season
+                return `${lang === 'zh' ? (seasonMap[s] ?? s) : s} · Y${worldstate.calendar1999.yearIteration}`
+              })()}
+            </div>
+            <div className="mt-1 font-mono text-sm text-ink">{worldstate.calendar1999.timeLeft}</div>
+          </div>
+        )}
+
+        {worldstate.arbitration && (
+          <div className="rounded-2xl border border-orokin/40 bg-card p-3.5">
+            <div className="text-xs text-ink-muted">{lang === 'zh' ? '即時仲裁 Arbitration' : 'Active Arbitration'}</div>
+            <div className="mt-1 truncate text-sm font-bold text-orokin-bright">
+              {worldstate.arbitration.type} · {worldstate.arbitration.enemy}
+            </div>
+            <div className="mt-1 flex items-center justify-between text-xs text-ink-muted">
+              <span className="truncate">{worldstate.arbitration.node}</span>
+              <span className="font-mono text-ink shrink-0 ml-2">{worldstate.arbitration.timeLeft}</span>
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* Archon Hunt & Sortie */}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         {worldstate.archonHunt && (

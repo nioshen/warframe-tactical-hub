@@ -78,6 +78,24 @@ export const CATALOG_ARCANES: CatalogArcane[] = [
     effects: {},
     stackEffects: { abilityStrength: 0.30 },
   },
+  {
+    id: 'arcane-camisado',
+    slug: 'arcane_camisado',
+    kind: 'warframe',
+    name: { zh: '奧術偽裝 (Camisado)', en: 'Arcane Camisado' },
+    maxRankDesc: { zh: '召喚物命中疊加最高 +60% 技能強度（1999 召喚流核心）', en: 'Summon hits grant up to +60% Ability Strength & 20% Summon Speed' },
+    effects: {},
+    stackEffects: { abilityStrength: 0.60 },
+  },
+  {
+    id: 'arcane-bellicose',
+    slug: 'arcane_bellicose',
+    kind: 'warframe',
+    name: { zh: '好戰賦能 (Bellicose)', en: 'Arcane Bellicose' },
+    maxRankDesc: { zh: '每 250 最大生命值提供 +6% 技能強度（最高 +72%）', en: '+6% Ability Strength per 250 Max Health (up to +72%)' },
+    effects: {},
+    stackEffects: { abilityStrength: 0.72 },
+  },
   // Primary Arcanes
   {
     id: 'primary-merciless',

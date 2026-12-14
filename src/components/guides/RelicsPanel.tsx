@@ -1,12 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Calculator, Coins, ExternalLink, Gem, MessageSquarePlus, Zap } from 'lucide-react'
 import { RELIC_ERA_GUIDES } from '../../data/curated/relics'
 import { useAppStore } from '../../hooks/useAppStore'
 import { useMarketPrices } from '../../hooks/useMarketPrices'
 import { pickText } from '../../i18n/translations'
-import type { RelicEraGuide, WorldstateData } from '../../types/warframe'
+import type { CatalogWarframe, CatalogWeapon, RelicEraGuide, WorldstateData } from '../../types/warframe'
 import { calcRelicRunOdds, type RelicRarityTier, type RelicRefinement } from '../../utils/relicMath'
 import { BilingualTextLine, CopyButton } from '../common/BilingualLabel'
+import { GearThumbnail } from '../common/WarframeIcons'
 
 export function RelicsPanel({ worldstate }: { worldstate: WorldstateData }) {
   const { lang, playerFilter, focusedId, setFocusedId } = useAppStore()
@@ -27,6 +28,28 @@ export function RelicsPanel({ worldstate }: { worldstate: WorldstateData }) {
 
   // Prime Set market sorter state
   const [marketSort, setMarketSort] = useState<'default' | 'ducat' | 'plat'>('default')
+  const [gearMetaMap, setGearMetaMap] = useState<
+    Map<string, { imageName?: string; category: 'warframe' | 'Primary' | 'Secondary' | 'Melee' }>
+  >(new Map())
+
+  useEffect(() => {
+    Promise.all([
+      import('../../data/generated/warframes.json'),
+      import('../../data/generated/weapons.json'),
+    ]).then(([wf, wp]) => {
+      const m = new Map<
+        string,
+        { imageName?: string; category: 'warframe' | 'Primary' | 'Secondary' | 'Melee' }
+      >()
+      for (const frame of wf.default as unknown as CatalogWarframe[]) {
+        m.set(frame.id, { imageName: frame.imageName, category: 'warframe' })
+      }
+      for (const weapon of wp.default as unknown as CatalogWeapon[]) {
+        m.set(weapon.id, { imageName: weapon.imageName, category: weapon.category })
+      }
+      setGearMetaMap(m)
+    })
+  }, [])
 
   const relicOdds = useMemo(
     () =>
@@ -424,25 +447,33 @@ export function RelicsPanel({ worldstate }: { worldstate: WorldstateData }) {
           <div className="grid grid-cols-1 gap-2 sm:hidden">
             {sortedPrimeSets.map((ps) => {
               const verdict = getSetVerdict(ps.avgPlat, ps.ducatsPerPlat)
+              const gearMeta = gearMetaMap.get(ps.id)
               return (
                 <a
                   key={ps.id}
                   href={`https://warframe.market/items/${ps.slug}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-between rounded-xl border border-border/70 bg-surface/70 p-3 text-xs hover:border-orokin"
+                  className="flex items-center justify-between gap-2.5 rounded-xl border border-border/70 bg-surface/70 p-3 text-xs hover:border-orokin"
                 >
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex items-center gap-1.5 font-bold text-ink">
-                      <span className="truncate">{lang === 'zh' ? ps.nameZh : ps.nameEn}</span>
-                      <ExternalLink className="h-3 w-3 shrink-0 text-ink-muted" aria-hidden="true" />
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <GearThumbnail
+                      imageName={gearMeta?.imageName}
+                      category={gearMeta?.category ?? 'warframe'}
+                      sizeClass="h-10 w-10"
+                    />
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-1.5 font-bold text-ink">
+                        <span className="truncate">{lang === 'zh' ? ps.nameZh : ps.nameEn}</span>
+                        <ExternalLink className="h-3 w-3 shrink-0 text-ink-muted" aria-hidden="true" />
+                      </div>
+                      <div className="text-[11px] text-ink-muted">
+                        {ps.era} · {ps.ducats} D ({ps.ducatsPerPlat}/p)
+                      </div>
+                      <span className={`inline-block rounded border px-1.5 py-0.2 text-[10px] font-semibold ${verdict.cls}`}>
+                        {verdict.label}
+                      </span>
                     </div>
-                    <div className="text-[11px] text-ink-muted">
-                      {ps.era} · {ps.ducats} D ({ps.ducatsPerPlat}/p)
-                    </div>
-                    <span className={`inline-block rounded border px-1.5 py-0.2 text-[10px] font-semibold ${verdict.cls}`}>
-                      {verdict.label}
-                    </span>
                   </div>
                   <div className="ml-2 shrink-0 text-right font-mono">
                     <div className="font-bold text-orokin-bright">~{ps.avgPlat}p</div>
@@ -469,6 +500,7 @@ export function RelicsPanel({ worldstate }: { worldstate: WorldstateData }) {
               <tbody className="divide-y divide-border/50">
                 {sortedPrimeSets.map((ps) => {
                   const verdict = getSetVerdict(ps.avgPlat, ps.ducatsPerPlat)
+                  const gearMeta = gearMetaMap.get(ps.id)
                   return (
                     <tr key={ps.id} className="hover:bg-card/40">
                       <td className="px-3 py-2 font-bold text-ink">
@@ -476,8 +508,13 @@ export function RelicsPanel({ worldstate }: { worldstate: WorldstateData }) {
                           href={`https://warframe.market/items/${ps.slug}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 hover:text-orokin-bright"
+                          className="inline-flex items-center gap-2 hover:text-orokin-bright"
                         >
+                          <GearThumbnail
+                            imageName={gearMeta?.imageName}
+                            category={gearMeta?.category ?? 'warframe'}
+                            sizeClass="h-7 w-7"
+                          />
                           <span>{lang === 'zh' ? ps.nameZh : ps.nameEn}</span>
                           <ExternalLink className="h-3 w-3 text-ink-muted" aria-hidden="true" />
                         </a>

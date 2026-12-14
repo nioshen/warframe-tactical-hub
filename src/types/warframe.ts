@@ -404,6 +404,26 @@ export interface WorldstateData {
   cetusCycle: WorldstateCycle
   vallisCycle: WorldstateCycle
   cambionCycle: WorldstateCycle
+  duviriCycle?: WorldstateCycle
+  zarimanCycle?: {
+    state: string
+    isCorpus: boolean
+    timeLeft: string
+    expiry?: string
+  }
+  calendar1999?: {
+    season: string
+    yearIteration: number
+    timeLeft: string
+    expiry?: string
+  }
+  arbitration?: {
+    node: string
+    type: string
+    enemy: string
+    timeLeft: string
+    expiry?: string
+  } | null
   fissures: WorldstateFissure[]
   sortie: {
     boss: string
