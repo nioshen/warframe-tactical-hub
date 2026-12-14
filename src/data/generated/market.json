@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-13T21:24:31.900315+00:00",
+  "updatedAt": "2026-12-14T20:29:53.442630+00:00",
   "source": "warframe.market",
   "isFallback": false,
   "primeSets": [
@@ -10,9 +10,9 @@
       "nameEn": "Revenant Prime Set",
       "era": "Axi / Neo",
       "ducats": 160,
-      "minSellPlat": 45,
-      "avgPlat": 49,
-      "ducatsPerPlat": 3.27
+      "minSellPlat": 44,
+      "avgPlat": 50,
+      "ducatsPerPlat": 3.2
     },
     {
       "id": "wisp-prime",
@@ -21,7 +21,7 @@
       "nameEn": "Wisp Prime Set",
       "era": "Neo / Axi",
       "ducats": 215,
-      "minSellPlat": 56,
+      "minSellPlat": 60,
       "avgPlat": 60,
       "ducatsPerPlat": 3.58
     },
@@ -32,9 +32,9 @@
       "nameEn": "Khora Prime Set",
       "era": "Meso / Axi",
       "ducats": 205,
-      "minSellPlat": 65,
-      "avgPlat": 69,
-      "ducatsPerPlat": 2.97
+      "minSellPlat": 70,
+      "avgPlat": 70,
+      "ducatsPerPlat": 2.93
     },
     {
       "id": "nekros-prime",
@@ -44,8 +44,8 @@
       "era": "Vaulted / Aya",
       "ducats": 205,
       "minSellPlat": 90,
-      "avgPlat": 90,
-      "ducatsPerPlat": 2.28
+      "avgPlat": 94,
+      "ducatsPerPlat": 2.18
     },
     {
       "id": "saryn-prime",
@@ -54,7 +54,7 @@
       "nameEn": "Saryn Prime Set",
       "era": "Vaulted / Aya",
       "ducats": 160,
-      "minSellPlat": 49,
+      "minSellPlat": 35,
       "avgPlat": 50,
       "ducatsPerPlat": 3.2
     },
@@ -65,9 +65,9 @@
       "nameEn": "Volt Prime Set",
       "era": "Baro / Aya",
       "ducats": 205,
-      "minSellPlat": 40,
-      "avgPlat": 45,
-      "ducatsPerPlat": 4.56
+      "minSellPlat": 39,
+      "avgPlat": 40,
+      "ducatsPerPlat": 5.12
     },
     {
       "id": "rhino-prime",
@@ -76,9 +76,9 @@
       "nameEn": "Rhino Prime Set",
       "era": "Vaulted / Aya",
       "ducats": 205,
-      "minSellPlat": 30,
-      "avgPlat": 34,
-      "ducatsPerPlat": 6.03
+      "minSellPlat": 35,
+      "avgPlat": 35,
+      "ducatsPerPlat": 5.86
     },
     {
       "id": "mesa-prime",
@@ -87,7 +87,7 @@
       "nameEn": "Mesa Prime Set",
       "era": "Vaulted / Aya",
       "ducats": 205,
-      "minSellPlat": 39,
+      "minSellPlat": 38,
       "avgPlat": 40,
       "ducatsPerPlat": 5.12
     },
@@ -98,9 +98,9 @@
       "nameEn": "Gauss Prime Set",
       "era": "Lith / Neo / Axi",
       "ducats": 205,
-      "minSellPlat": 45,
-      "avgPlat": 45,
-      "ducatsPerPlat": 4.56
+      "minSellPlat": 40,
+      "avgPlat": 49,
+      "ducatsPerPlat": 4.18
     },
     {
       "id": "protea-prime",
@@ -110,8 +110,8 @@
       "era": "Lith / Meso / Axi",
       "ducats": 190,
       "minSellPlat": 25,
-      "avgPlat": 28,
-      "ducatsPerPlat": 6.79
+      "avgPlat": 25,
+      "ducatsPerPlat": 7.6
     },
     {
       "id": "xaku-prime",
@@ -120,7 +120,7 @@
       "nameEn": "Xaku Prime Set",
       "era": "Lith / Neo / Axi",
       "ducats": 205,
-      "minSellPlat": 20,
+      "minSellPlat": 23,
       "avgPlat": 25,
       "ducatsPerPlat": 8.2
     },
@@ -131,7 +131,7 @@
       "nameEn": "Nova Prime Set",
       "era": "Vaulted / Aya",
       "ducats": 160,
-      "minSellPlat": 48,
+      "minSellPlat": 46,
       "avgPlat": 50,
       "ducatsPerPlat": 3.2
     },
@@ -142,9 +142,9 @@
       "nameEn": "Burston Prime Set",
       "era": "Evergreen Relics",
       "ducats": 90,
-      "minSellPlat": 10,
-      "avgPlat": 15,
-      "ducatsPerPlat": 6.0
+      "minSellPlat": 9,
+      "avgPlat": 10,
+      "ducatsPerPlat": 9.0
     },
     {
       "id": "glaive-prime",
@@ -153,7 +153,7 @@
       "nameEn": "Glaive Prime Set",
       "era": "Vaulted / Aya",
       "ducats": 135,
-      "minSellPlat": 49,
+      "minSellPlat": 45,
       "avgPlat": 50,
       "ducatsPerPlat": 2.7
     },
@@ -165,8 +165,8 @@
       "era": "Vaulted / Aya",
       "ducats": 135,
       "minSellPlat": 39,
-      "avgPlat": 40,
-      "ducatsPerPlat": 3.38
+      "avgPlat": 44,
+      "ducatsPerPlat": 3.07
     },
     {
       "id": "epitaph-prime",
@@ -175,7 +175,7 @@
       "nameEn": "Epitaph Prime Set",
       "era": "Meso / Neo / Axi",
       "ducats": 115,
-      "minSellPlat": 17,
+      "minSellPlat": 18,
       "avgPlat": 19,
       "ducatsPerPlat": 6.05
     }
@@ -184,16 +184,16 @@
     "galvanized-chamber": {
       "slug": "galvanized_chamber",
       "minSellPlat": 7,
-      "avgPlat": 7
+      "avgPlat": 8
     },
     "galvanized-aptitude": {
       "slug": "galvanized_aptitude",
-      "minSellPlat": 7,
+      "minSellPlat": 8,
       "avgPlat": 9
     },
     "galvanized-diffusion": {
       "slug": "galvanized_diffusion",
-      "minSellPlat": 7,
+      "minSellPlat": 8,
       "avgPlat": 8
     },
     "galvanized-hell": {
@@ -203,17 +203,17 @@
     },
     "galvanized-steel": {
       "slug": "galvanized_steel",
-      "minSellPlat": 7,
-      "avgPlat": 8
+      "minSellPlat": 8,
+      "avgPlat": 9
     },
     "galvanized-shot": {
       "slug": "galvanized_shot",
-      "minSellPlat": 7,
+      "minSellPlat": 9,
       "avgPlat": 9
     },
     "galvanized-savvy": {
       "slug": "galvanized_savvy",
-      "minSellPlat": 7,
+      "minSellPlat": 8,
       "avgPlat": 9
     },
     "adaptation": {
@@ -223,22 +223,22 @@
     },
     "rolling-guard": {
       "slug": "rolling_guard",
-      "minSellPlat": 10,
-      "avgPlat": 15
+      "minSellPlat": 8,
+      "avgPlat": 9
     },
     "blind-rage": {
       "slug": "blind_rage",
-      "minSellPlat": 16,
-      "avgPlat": 20
-    },
-    "transient-fortitude": {
-      "slug": "transient_fortitude",
       "minSellPlat": 15,
       "avgPlat": 15
     },
+    "transient-fortitude": {
+      "slug": "transient_fortitude",
+      "minSellPlat": 13,
+      "avgPlat": 14
+    },
     "overextended": {
       "slug": "overextended",
-      "minSellPlat": 15,
+      "minSellPlat": 12,
       "avgPlat": 15
     },
     "narrow-minded": {
@@ -249,26 +249,26 @@
     "fleeting-expertise": {
       "slug": "fleeting_expertise",
       "minSellPlat": 5,
-      "avgPlat": 7
+      "avgPlat": 8
     },
     "critical-delay": {
       "slug": "critical_delay",
-      "minSellPlat": 15,
+      "minSellPlat": 14,
       "avgPlat": 15
     },
     "hunter-munitions": {
       "slug": "hunter_munitions",
-      "minSellPlat": 5,
-      "avgPlat": 10
+      "minSellPlat": 4,
+      "avgPlat": 6
     },
     "condition-overload": {
       "slug": "condition_overload",
       "minSellPlat": 6,
-      "avgPlat": 8
+      "avgPlat": 7
     },
     "blood-rush": {
       "slug": "blood_rush",
-      "minSellPlat": 9,
+      "minSellPlat": 10,
       "avgPlat": 10
     },
     "weeping-wounds": {
@@ -279,27 +279,27 @@
     "primed-continuity": {
       "slug": "primed_continuity",
       "minSellPlat": 20,
-      "avgPlat": 30
+      "avgPlat": 25
     },
     "primed-flow": {
       "slug": "primed_flow",
       "minSellPlat": 30,
-      "avgPlat": 33
+      "avgPlat": 30
     },
     "primed-target-cracker": {
       "slug": "primed_target_cracker",
-      "minSellPlat": 43,
+      "minSellPlat": 39,
       "avgPlat": 45
     },
     "primed-heated-charge": {
       "slug": "primed_heated_charge",
-      "minSellPlat": 24,
-      "avgPlat": 25
+      "minSellPlat": 20,
+      "avgPlat": 20
     },
     "equilibrium": {
       "slug": "equilibrium",
-      "minSellPlat": 5,
-      "avgPlat": 7
+      "minSellPlat": 4,
+      "avgPlat": 5
     },
     "arcane-energize": {
       "slug": "arcane_energize",
@@ -308,13 +308,13 @@
     },
     "molt-augmented": {
       "slug": "molt_augmented",
-      "minSellPlat": 2,
+      "minSellPlat": 3,
       "avgPlat": 3
     },
     "primary-merciless": {
       "slug": "primary_merciless",
       "minSellPlat": 1,
-      "avgPlat": 2
+      "avgPlat": 1
     },
     "secondary-merciless": {
       "slug": "secondary_merciless",
@@ -329,7 +329,7 @@
     "arcane-velocity": {
       "slug": "arcane_velocity",
       "minSellPlat": 9,
-      "avgPlat": 9
+      "avgPlat": 10
     },
     "arcane-aegis": {
       "slug": "arcane_aegis",
