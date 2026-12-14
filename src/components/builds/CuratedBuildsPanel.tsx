@@ -5,8 +5,8 @@ import { useAppStore } from '../../hooks/useAppStore'
 import { useMarketPrices } from '../../hooks/useMarketPrices'
 import { UI_STRINGS, pickText } from '../../i18n/translations'
 import type { CatalogMod, PresetBuild } from '../../types/warframe'
-import { POLARITY_LABELS } from '../../utils/simulator'
 import { BilingualTextLine } from '../common/BilingualLabel'
+import { GearCategoryIcon, getModRarityAccentClass, PolarityGlyph } from '../common/WarframeIcons'
 
 export function CuratedBuildsPanel() {
   const {
@@ -65,10 +65,9 @@ export function CuratedBuildsPanel() {
       )
     }
     const mod = modsMap.get(modId)
-    const pol = mod ? POLARITY_LABELS[mod.polarity] : null
     const price = getItemPrice(modId)
     return (
-      <div className="flex min-h-[54px] flex-col justify-between rounded-xl border border-border bg-surface px-2.5 py-1.5">
+      <div className={`flex min-h-[54px] flex-col justify-between rounded-xl border border-border bg-surface px-2.5 py-1.5 ${getModRarityAccentClass(mod)}`}>
         <div className="flex items-center justify-between gap-1">
           {slotTag ? (
             <span className="text-[10px] font-bold uppercase text-orokin">{slotTag}</span>
@@ -87,9 +86,10 @@ export function CuratedBuildsPanel() {
                 ~{price.avgPlat}p
               </a>
             )}
-            {pol && mod && (
-              <span className="font-mono text-[10px] font-bold text-void">
-                {mod.maxDrain}{pol.symbol}
+            {mod && (
+              <span className="inline-flex items-center gap-0.5 font-mono text-[10px] font-bold text-void">
+                <span>{mod.maxDrain}</span>
+                <PolarityGlyph polarity={mod.polarity} className="h-3 w-3" />
               </span>
             )}
           </div>
@@ -174,7 +174,13 @@ export function CuratedBuildsPanel() {
             <article key={build.id} className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-3.5 shadow-sm">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <h2 className="text-base sm:text-lg font-bold text-ink">
+                  <h2 className="flex items-center gap-2 text-base sm:text-lg font-bold text-ink">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-orokin/40 bg-surface text-orokin-bright">
+                      <GearCategoryIcon
+                        category={build.itemKind === 'warframe' ? 'warframe' : build.weaponCategory ?? 'Primary'}
+                        className="h-4 w-4"
+                      />
+                    </span>
                     <BilingualTextLine text={build.name} inline />
                   </h2>
                   <div className="mt-1 flex flex-wrap gap-1.5">

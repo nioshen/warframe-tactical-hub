@@ -4,6 +4,7 @@ import { ELEMENT_COMBOS, FACTION_WEAKNESSES, STATUS_EFFECTS } from '../../data/c
 import { useAppStore } from '../../hooks/useAppStore'
 import { pickText } from '../../i18n/translations'
 import { BilingualTextLine } from '../common/BilingualLabel'
+import { ElementBadge, ElementIcon } from '../common/WarframeIcons'
 
 const BASE_ELEMENTS = [
   { id: 'Heat', zh: '火焰 Heat', en: 'Heat', color: 'border-orange-500/50 bg-orange-500/15 text-orange-800 dark:text-orange-300' },
@@ -56,13 +57,14 @@ export function ElementsPanel() {
                 key={el.id}
                 type="button"
                 onClick={() => toggleBase(el.id)}
-                className={`rounded-xl border px-3.5 py-2 text-xs font-bold transition-all ${
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition-all ${
                   active
                     ? `${el.color} ring-2 ring-orokin`
                     : 'border-border bg-surface text-ink-muted hover:text-ink'
                 }`}
               >
-                {lang === 'zh' ? el.zh : el.en}
+                <ElementIcon element={el.id} className="h-4 w-4" />
+                <span>{lang === 'zh' ? el.zh : el.en}</span>
               </button>
             )
           })}
@@ -71,8 +73,11 @@ export function ElementsPanel() {
         {matchedCombo && (
           <div className={`rounded-xl border p-3.5 ${matchedCombo.colorClass}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-sm font-bold">
-                {selectedBase.join(' + ')} → <BilingualTextLine text={matchedCombo.name} inline />
+              <div className="flex items-center gap-1.5 text-sm font-bold">
+                <ElementIcon element={matchedCombo.id} className="h-4 w-4" />
+                <span>
+                  {selectedBase.join(' + ')} → <BilingualTextLine text={matchedCombo.name} inline />
+                </span>
               </div>
               <span className="font-mono text-xs">Max Stacks: {matchedCombo.maxStacks}</span>
             </div>
@@ -88,8 +93,9 @@ export function ElementsPanel() {
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 pt-1">
           {ELEMENT_COMBOS.map((c) => (
             <div key={c.id} className="rounded-xl border border-border/80 bg-surface/70 p-3 text-xs space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-ink">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-bold text-ink">
+                  <ElementIcon element={c.id} className="h-4 w-4" />
                   <BilingualTextLine text={c.name} inline />
                 </span>
                 <span className="font-mono text-[11px] text-orokin">{c.inputs.join(' + ')}</span>
@@ -122,14 +128,10 @@ export function ElementsPanel() {
               </div>
               <div className="flex flex-wrap items-center gap-1">
                 {fac.weaknesses.map((w) => (
-                  <span key={w} className="rounded bg-success/15 px-1.5 py-0.5 text-[11px] font-semibold text-success">
-                    +{w}
-                  </span>
+                  <ElementBadge key={w} label={`+${w}`} variant="weakness" />
                 ))}
                 {fac.resistances.map((r) => (
-                  <span key={r} className="rounded bg-danger/15 px-1.5 py-0.5 text-[11px] font-semibold text-danger">
-                    -{r}
-                  </span>
+                  <ElementBadge key={r} label={`-${r}`} variant="resistance" />
                 ))}
               </div>
               <div className="font-semibold text-orokin-bright">
@@ -162,14 +164,10 @@ export function ElementsPanel() {
                   <td className="px-3 py-2.5 align-top">
                     <div className="flex flex-wrap gap-1">
                       {fac.weaknesses.map((w) => (
-                        <span key={w} className="rounded bg-success/15 px-1.5 py-0.5 text-[11px] font-semibold text-success">
-                          +{w}
-                        </span>
+                        <ElementBadge key={w} label={`+${w}`} variant="weakness" />
                       ))}
                       {fac.resistances.map((r) => (
-                        <span key={r} className="rounded bg-danger/15 px-1.5 py-0.5 text-[11px] font-semibold text-danger">
-                          -{r}
-                        </span>
+                        <ElementBadge key={r} label={`-${r}`} variant="resistance" />
                       ))}
                     </div>
                   </td>
@@ -198,8 +196,11 @@ export function ElementsPanel() {
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {STATUS_EFFECTS.map((st) => (
             <div key={st.id} className="rounded-xl border border-border/70 bg-surface/70 p-3 text-xs space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-ink">{pickText(st.name, lang)}</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-bold text-ink">
+                  <ElementIcon element={st.id} className="h-3.5 w-3.5" />
+                  <span>{pickText(st.name, lang)}</span>
+                </span>
                 <span className="font-mono text-[10px] text-void">Cap: {st.stackCap}</span>
               </div>
               <p className="text-ink-muted">{pickText(st.effect, lang)}</p>

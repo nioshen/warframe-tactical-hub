@@ -5,6 +5,7 @@ import { useAppStore } from '../../hooks/useAppStore'
 import { pickText } from '../../i18n/translations'
 import type { WorldstateData } from '../../types/warframe'
 import { BilingualTextLine, CopyButton } from '../common/BilingualLabel'
+import { ElementBadge } from '../common/WarframeIcons'
 
 export function BossesPanel({ worldstate }: { worldstate: WorldstateData }) {
   const { lang, playerFilter, focusedId, setFocusedId, bookmarkedIds, toggleBookmark } =
@@ -117,11 +118,14 @@ export function BossesPanel({ worldstate }: { worldstate: WorldstateData }) {
                     <BilingualTextLine text={boss.name} inline />
                   </h2>
                   <p className="text-xs text-ink-muted">{pickText(boss.location, lang)}</p>
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
                     {renderWorldstateBadge(boss.worldstateHook)}
-                    <span className="inline-flex items-center gap-1 rounded-lg border border-orokin/40 bg-orokin/10 px-2.5 py-1 text-xs font-semibold text-orokin-bright">
-                      {lang === 'zh' ? '弱點元素：' : 'Weakness:'} {boss.weaknesses.join(' / ')}
+                    <span className="text-[11px] font-semibold text-ink-muted">
+                      {lang === 'zh' ? '弱點：' : 'Weak:'}
                     </span>
+                    {boss.weaknesses.map((w) => (
+                      <ElementBadge key={w} label={w} variant="neutral" />
+                    ))}
                   </div>
                 </div>
 

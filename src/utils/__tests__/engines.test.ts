@@ -4,13 +4,20 @@ import marketData from '../../data/generated/market.json'
 import warframesData from '../../data/generated/warframes.json'
 import weaponsData from '../../data/generated/weapons.json'
 import { CATALOG_ARCANES } from '../../data/curated/arcanes'
+import { DUVIRI_INCARNON_WEEKS, getDuviriCircuitRotation } from '../../data/curated/duviriCircuit'
 import { INCARNON_PROFILES } from '../../data/curated/incarnons'
 import { PRESET_BUILDS } from '../../data/curated/presetBuilds'
 import { getCurrentWeeklyCycleKey } from '../../data/curated/weekly1999'
+import { resolveElementKey } from '../../components/common/WarframeIcons'
 import type { CatalogMod, CatalogWarframe, CatalogWeapon, MarketSnapshot } from '../../types/warframe'
 import { searchHub } from '../search'
 import { parseCommunityBuildText } from '../buildImporter'
-import { calculateMasterySummary, getMasteryKey, xpForMasteryRank } from '../mastery'
+import {
+  calculateMasterySummary,
+  classifyAcquisitionSource,
+  getMasteryKey,
+  xpForMasteryRank,
+} from '../mastery'
 import { calcRelicRunOdds } from '../relicMath'
 import { decodeBuildFromParam, encodeBuildToParam } from '../shareCodec'
 import {
@@ -66,6 +73,14 @@ describe('Curated & Generated Data Integrity', () => {
 
     for (const profile of INCARNON_PROFILES) {
       expect(wpIds.has(profile.weaponId), `Missing Incarnon weapon ${profile.weaponId}`).toBe(true)
+    }
+
+    expect(DUVIRI_INCARNON_WEEKS).toHaveLength(8)
+    for (const wk of DUVIRI_INCARNON_WEEKS) {
+      expect(wk.weapons).toHaveLength(5)
+      for (const dw of wk.weapons) {
+        expect(wpIds.has(dw.weaponId), `Missing Duviri weapon ${dw.weaponId}`).toBe(true)
+      }
     }
   })
 })
@@ -279,6 +294,13 @@ describe('Mastery & Community Build Importer', () => {
     expect(summary.ownedCount).toBe(1)
     expect(summary.estimatedRank).toBe(1)
     expect(summary.rankLabelEn).toBe('MR 1')
+
+    expect(classifyAcquisitionSource({ id: 'revenant-prime', nameEn: 'Revenant Prime', kind: 'warframe', isPrime: true })).toBe('prime')
+    expect(classifyAcquisitionSource({ id: 'coda-bassocyst', nameEn: 'Coda Bassocyst', kind: 'weapon', maxRank: 40 })).toBe('adversary')
+    expect(classifyAcquisitionSource({ id: 'torid', nameEn: 'Torid', kind: 'weapon', maxRank: 30 })).toBe('clan')
+    expect(classifyAcquisitionSource({ id: 'laetum', nameEn: 'Laetum', kind: 'weapon', maxRank: 30 })).toBe('syndicate')
+    expect(classifyAcquisitionSource({ id: 'rhino', nameEn: 'Rhino', kind: 'warframe' })).toBe('boss_quest')
+    expect(classifyAcquisitionSource({ id: 'braton', nameEn: 'Braton', kind: 'weapon', maxRank: 30 })).toBe('market')
   })
 
   it('parses Overframe URL + EN mod list and ZH mod list cleanly', () => {
@@ -312,6 +334,20 @@ describe('Weekly 1999 Reset Cycle', () => {
     const afterReset = getCurrentWeeklyCycleKey(new Date('2026-12-14T00:00:00Z'))
     expect(beforeReset).toBe('2026-12-07')
     expect(afterReset).toBe('2026-12-14')
+
+    const anchorWeekH = getDuviriCircuitRotation(new Date('2024-10-07T00:00:00Z'))
+    expect(anchorWeekH.currentWeek.weekLetter).toBe('H')
+    expect(anchorWeekH.nextWeek.weekLetter).toBe('A')
+
+    const nextMondayWeekA = getDuviriCircuitRotation(new Date('2024-10-14T00:00:00Z'))
+    expect(nextMondayWeekA.currentWeek.weekLetter).toBe('A')
+  })
+
+  it('normalizes EN and ZH element names cleanly', () => {
+    expect(resolveElementKey('病毒 Viral')).toBe('viral')
+    expect(resolveElementKey('輻射 Radiation')).toBe('radiation')
+    expect(resolveElementKey('Corrosive')).toBe('corrosive')
+    expect(resolveElementKey('切割 Slash')).toBe('slash')
   })
 })
 

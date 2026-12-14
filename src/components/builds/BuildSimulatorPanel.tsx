@@ -4,6 +4,8 @@ import {
   Check,
   ClipboardPaste,
   Flame,
+  Pin,
+  PinOff,
   Plus,
   RotateCcw,
   Save,
@@ -35,14 +37,22 @@ import type { ParsedCommunityBuild } from '../../utils/buildImporter'
 import { encodeBuildToParam } from '../../utils/shareCodec'
 import {
   CYCLABLE_POLARITIES,
-  POLARITY_LABELS,
   calculateCapacity,
   calculateTargetDps,
   calculateWarframeStats,
   calculateWeaponStats,
   getCritTierMeta,
+  type ModdedWarframeStats,
+  type ModdedWeaponStats,
+  type TargetDpsResult,
 } from '../../utils/simulator'
 import { ModalDialog } from '../common/ModalDialog'
+import {
+  ElementIcon,
+  GearCategoryIcon,
+  PolarityGlyph,
+  getModRarityAccentClass,
+} from '../common/WarframeIcons'
 import { BuildImportModal } from './BuildImportModal'
 import { ModPickerDialog } from './ModPickerDialog'
 import { ArchonShardModal, RivenEditorModal } from './RivenAndShardModals'
@@ -87,6 +97,12 @@ export function BuildSimulatorPanel() {
 
   const [combatTarget, setCombatTarget] = useState<CombatTargetId>('dummy')
   const [fullArmorStrip, setFullArmorStrip] = useState(false)
+  const [pinnedBaseline, setPinnedBaseline] = useState<{
+    itemId: string
+    warframeStats?: ModdedWarframeStats
+    weaponStats?: ModdedWeaponStats
+    targetDps?: TargetDpsResult
+  } | null>(null)
 
   const [copiedShare, setCopiedShare] = useState(false)
   const [savedNotice, setSavedNotice] = useState(false)
@@ -141,6 +157,7 @@ export function BuildSimulatorPanel() {
     setIncarnonChoices(draftIncarnon)
     setSwapMode(false)
     setSwapSourceIdx(null)
+    setPinnedBaseline(null)
 
     if (simulatorDraft.slotPolarities.some(Boolean)) {
       setSlotModIds(simulatorDraft.slotModIds)
@@ -214,6 +231,7 @@ export function BuildSimulatorPanel() {
     setIncarnonChoices(kind === 'weapon' ? (getIncarnonProfile(id)?.defaultSelections ?? {}) : {})
     setSwapMode(false)
     setSwapSourceIdx(null)
+    setPinnedBaseline(null)
 
     if (kind === 'warframe') {
       const wf = warframes.find((w) => w.id === id)
@@ -473,8 +491,14 @@ export function BuildSimulatorPanel() {
           <button
             type="button"
             onClick={() => setItemPickerOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl border border-orokin/50 bg-surface px-3.5 py-2 text-left hover:border-orokin"
+            className="inline-flex items-center gap-2.5 rounded-xl border border-orokin/50 bg-surface px-3.5 py-2 text-left hover:border-orokin"
           >
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-orokin/35 bg-card text-orokin-bright">
+              <GearCategoryIcon
+                category={itemKind === 'warframe' ? 'warframe' : selectedWeapon?.category ?? 'Primary'}
+                className="h-4 w-4"
+              />
+            </span>
             <div>
               <div className="text-[11px] font-semibold uppercase text-orokin">
                 {itemKind === 'warframe'
@@ -494,90 +518,96 @@ export function BuildSimulatorPanel() {
           </button>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setHasPotato((p) => !p)}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold ${
-                hasPotato
-                  ? 'border-orokin bg-orokin/15 text-orokin-bright'
-                  : 'border-border bg-surface text-ink-muted'
-              }`}
-            >
-              <Zap className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>
-                {itemKind === 'warframe'
-                  ? (lang === 'zh' ? '反應爐 (容量x2)' : 'Reactor (2x)')
-                  : (lang === 'zh' ? '催化劑 (容量x2)' : 'Catalyst (2x)')}
-              </span>
-            </button>
+            {/* Group 1: Loadout Multipliers */}
+            <div className="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-border/70 bg-surface/60 p-1">
+              <button
+                type="button"
+                onClick={() => setHasPotato((p) => !p)}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                  hasPotato
+                    ? 'bg-orokin/15 text-orokin-bright'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {itemKind === 'warframe'
+                    ? (lang === 'zh' ? '反應爐 x2' : 'Reactor 2x')
+                    : (lang === 'zh' ? '催化劑 x2' : 'Catalyst 2x')}
+                </span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setMaxStacks((m) => !m)}
-              title={
-                lang === 'zh'
-                  ? '開啟後計入鍍金卡、連擊卡與賦能滿層增益'
-                  : 'Include Galvanized, Combo, and Arcane max-stack bonuses'
-              }
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold ${
-                maxStacks
-                  ? 'border-void bg-void/15 text-void'
-                  : 'border-border bg-surface text-ink-muted'
-              }`}
-            >
-              <Flame className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{lang === 'zh' ? '實戰滿層 (Stacks)' : 'Max Stacks'}</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setMaxStacks((m) => !m)}
+                title={
+                  lang === 'zh'
+                    ? '開啟後計入鍍金卡、連擊卡與賦能滿層增益'
+                    : 'Include Galvanized, Combo, and Arcane max-stack bonuses'
+                }
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                  maxStacks
+                    ? 'bg-void/15 text-void'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{lang === 'zh' ? '實戰滿層' : 'Max Stacks'}</span>
+              </button>
+            </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setSwapMode((s) => !s)
-                setSwapSourceIdx(null)
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold ${
-                swapMode
-                  ? 'border-orokin bg-orokin text-on-orokin'
-                  : 'border-border bg-surface text-ink-muted hover:text-ink'
-              }`}
-            >
-              <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>
-                {swapMode
-                  ? (swapSourceIdx !== null
-                      ? (lang === 'zh' ? `點第2張交換 (槽${swapSourceIdx + 1})` : `Tap 2nd (Slot ${swapSourceIdx + 1})`)
-                      : (lang === 'zh' ? '點選槽位交換...' : 'Select 2 slots...'))
-                  : (lang === 'zh' ? '交換槽位 (Swap)' : 'Swap Slots')}
-              </span>
-            </button>
+            {/* Group 2: Slot Utilities */}
+            <div className="inline-flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setSwapMode((s) => !s)
+                  setSwapSourceIdx(null)
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold ${
+                  swapMode
+                    ? 'border-orokin bg-orokin text-on-orokin'
+                    : 'border-border bg-surface text-ink-muted hover:text-ink'
+                }`}
+              >
+                <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {swapMode
+                    ? (swapSourceIdx !== null
+                        ? (lang === 'zh' ? `點第2張 (槽${swapSourceIdx + 1})` : `Tap 2nd (#${swapSourceIdx + 1})`)
+                        : (lang === 'zh' ? '選2個槽位...' : 'Select 2 slots...'))
+                    : (lang === 'zh' ? '交換槽位' : 'Swap')}
+                </span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setImportModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-orokin/50 bg-orokin/10 px-3 py-2 text-xs font-semibold text-orokin-bright hover:bg-orokin/20"
-            >
-              <ClipboardPaste className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{lang === 'zh' ? '匯入配卡 (Import)' : 'Import'}</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setImportModalOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-orokin/50 bg-orokin/10 px-3 py-2 text-xs font-semibold text-orokin-bright hover:bg-orokin/20"
+              >
+                <ClipboardPaste className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{lang === 'zh' ? '匯入配卡' : 'Import'}</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setAuraOrStanceId(null)
-                setExilusId(null)
-                setSlotModIds(Array(8).fill(null))
-                setArcaneIds(itemKind === 'warframe' ? [null, null] : [null])
-                setRiven({ enabled: false, stats: [] })
-                setArchonShards(Array(5).fill(null))
-                setIncarnonChoices(
-                  itemKind === 'weapon' ? (getIncarnonProfile(itemId)?.defaultSelections ?? {}) : {}
-                )
-              }}
-              className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface px-3 py-2 text-xs text-ink-muted hover:text-ink"
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{lang === 'zh' ? '清空卡槽' : 'Clear'}</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuraOrStanceId(null)
+                  setExilusId(null)
+                  setSlotModIds(Array(8).fill(null))
+                  setArcaneIds(itemKind === 'warframe' ? [null, null] : [null])
+                  setRiven({ enabled: false, stats: [] })
+                  setArchonShards(Array(5).fill(null))
+                  setIncarnonChoices(
+                    itemKind === 'weapon' ? (getIncarnonProfile(itemId)?.defaultSelections ?? {}) : {}
+                  )
+                }}
+                className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface px-3 py-2 text-xs text-ink-muted hover:text-ink"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{lang === 'zh' ? '清空' : 'Clear'}</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -628,14 +658,14 @@ export function BuildSimulatorPanel() {
           {/* Top Special Slots: Aura/Stance + Exilus */}
           <div className="grid grid-cols-2 gap-2.5">
             {showAuraOrStance && (
-              <div className="rounded-xl border border-border bg-card p-2.5">
+              <div className={`rounded-xl border border-border bg-card p-2.5 ${getModRarityAccentClass(auraOrStanceMod)}`}>
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="font-bold text-orokin">
                     {itemKind === 'warframe' ? (lang === 'zh' ? '光環槽 Aura' : 'Aura') : (lang === 'zh' ? '架式槽 Stance' : 'Stance')}
                   </span>
-                  <span className="font-mono text-success">
-                    +{capacity.auraBonus}
-                    {auraPolOverride ? ` (${POLARITY_LABELS[auraPolOverride].symbol})` : ''}
+                  <span className="inline-flex items-center gap-1 font-mono text-success">
+                    <span>+{capacity.auraBonus}</span>
+                    {auraPolOverride && <PolarityGlyph polarity={auraPolOverride} className="h-3 w-3" />}
                   </span>
                 </div>
                 <button
@@ -653,7 +683,7 @@ export function BuildSimulatorPanel() {
               </div>
             )}
 
-            <div className="rounded-xl border border-border bg-card p-2.5">
+            <div className={`rounded-xl border border-border bg-card p-2.5 ${getModRarityAccentClass(exilusMod)}`}>
               <div className="flex items-center justify-between text-[11px]">
                 <span className="font-bold text-void">{lang === 'zh' ? '特殊功能槽 Exilus' : 'Exilus Slot'}</span>
                 <span className="font-mono text-ink-muted">-{capacity.exilusDrain}</span>
@@ -687,7 +717,7 @@ export function BuildSimulatorPanel() {
               return (
                 <div
                   key={idx}
-                  className={`flex flex-col justify-between rounded-xl border p-2.5 transition-colors ${
+                  className={`flex flex-col justify-between rounded-xl border p-2.5 transition-colors ${getModRarityAccentClass(mod)} ${
                     isSwapSelected
                       ? 'border-void ring-2 ring-void bg-void/10'
                       : mod
@@ -700,9 +730,9 @@ export function BuildSimulatorPanel() {
                       type="button"
                       onClick={() => cyclePolarity(idx)}
                       title={lang === 'zh' ? '點擊切換槽位極化 (Forma)' : 'Cycle slot polarity (Forma)'}
-                      className="rounded border border-border bg-surface px-2 py-0.5 font-mono text-[11px] font-bold text-ink hover:border-orokin"
+                      className="inline-flex items-center justify-center rounded border border-border bg-surface px-1.5 py-0.5 text-ink hover:border-orokin"
                     >
-                      {slotPol ? POLARITY_LABELS[slotPol].symbol : '○'}
+                      <PolarityGlyph polarity={slotPol} className="h-3.5 w-3.5" />
                     </button>
                     <span
                       className={`font-mono text-xs font-bold ${
@@ -932,12 +962,105 @@ export function BuildSimulatorPanel() {
         {/* Live Stats Comparison Panel */}
         <div className="lg:col-span-5 space-y-3">
           <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="flex items-center gap-1.5 text-sm font-bold text-orokin-bright">
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
                 <span>{lang === 'zh' ? '即時配卡數值試算' : 'Live Calculated Stats'}</span>
               </h3>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPinnedBaseline({
+                      itemId,
+                      warframeStats: wfModdedStats ?? undefined,
+                      weaponStats: wpModdedStats ?? undefined,
+                      targetDps: targetDpsResult ?? undefined,
+                    })
+                  }
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors ${
+                    pinnedBaseline && pinnedBaseline.itemId === itemId
+                      ? 'border-void bg-void/15 text-void'
+                      : 'border-border bg-surface text-ink-muted hover:border-orokin hover:text-ink'
+                  }`}
+                >
+                  <Pin className="h-3 w-3" aria-hidden="true" />
+                  <span>
+                    {pinnedBaseline && pinnedBaseline.itemId === itemId
+                      ? (lang === 'zh' ? '更新基準 A' : 'Update Pin A')
+                      : (lang === 'zh' ? '釘選基準 A' : 'Pin Baseline A')}
+                  </span>
+                </button>
+                {pinnedBaseline && pinnedBaseline.itemId === itemId && (
+                  <button
+                    type="button"
+                    onClick={() => setPinnedBaseline(null)}
+                    aria-label="Clear Baseline A"
+                    className="rounded-lg border border-border bg-surface p-1 text-ink-muted hover:text-danger"
+                  >
+                    <PinOff className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
             </div>
+
+            {pinnedBaseline && pinnedBaseline.itemId === itemId && (
+              <div className="rounded-xl border border-void/40 bg-void/10 px-3 py-2 text-[11px]">
+                <div className="font-bold text-void mb-1">
+                  {lang === 'zh' ? 'A/B 配卡即時對比 (目前 B vs 基準 A)' : 'A/B Comparison (Current B vs Pin A)'}
+                </div>
+                {itemKind === 'weapon' && wpModdedStats && pinnedBaseline.weaponStats && (
+                  <div className="flex flex-wrap gap-2 font-mono">
+                    {(() => {
+                      const bBurst = pinnedBaseline.weaponStats!.burstDps
+                      const dBurst = bBurst > 0 ? ((wpModdedStats.burstDps - bBurst) / bBurst) * 100 : 0
+                      const bSust = pinnedBaseline.weaponStats!.sustainedDps
+                      const dSust = bSust > 0 ? ((wpModdedStats.sustainedDps - bSust) / bSust) * 100 : 0
+                      const bTgt = pinnedBaseline.targetDps?.effectiveBurstDps ?? bBurst
+                      const curTgt = targetDpsResult?.effectiveBurstDps ?? wpModdedStats.burstDps
+                      const dTgt = bTgt > 0 ? ((curTgt - bTgt) / bTgt) * 100 : 0
+                      return (
+                        <>
+                          <span className={dBurst > 0.05 ? 'text-success font-bold' : dBurst < -0.05 ? 'text-danger font-bold' : 'text-ink-muted'}>
+                            Burst: {dBurst > 0 ? '+' : ''}{dBurst.toFixed(1)}%
+                          </span>
+                          <span className={dSust > 0.05 ? 'text-success font-bold' : dSust < -0.05 ? 'text-danger font-bold' : 'text-ink-muted'}>
+                            Sust: {dSust > 0 ? '+' : ''}{dSust.toFixed(1)}%
+                          </span>
+                          <span className={dTgt > 0.05 ? 'text-success font-bold' : dTgt < -0.05 ? 'text-danger font-bold' : 'text-ink-muted'}>
+                            Target: {dTgt > 0 ? '+' : ''}{dTgt.toFixed(1)}%
+                          </span>
+                        </>
+                      )
+                    })()}
+                  </div>
+                )}
+                {itemKind === 'warframe' && wfModdedStats && pinnedBaseline.warframeStats && (
+                  <div className="flex flex-wrap gap-2 font-mono">
+                    {(() => {
+                      const bEhp = pinnedBaseline.warframeStats!.effectiveHp
+                      const dEhp = bEhp > 0 ? ((wfModdedStats.effectiveHp - bEhp) / bEhp) * 100 : 0
+                      const dStr = wfModdedStats.abilityStrength - pinnedBaseline.warframeStats!.abilityStrength
+                      const dDur = wfModdedStats.abilityDuration - pinnedBaseline.warframeStats!.abilityDuration
+                      return (
+                        <>
+                          <span className={dEhp > 0.05 ? 'text-success font-bold' : dEhp < -0.05 ? 'text-danger font-bold' : 'text-ink-muted'}>
+                            EHP: {dEhp > 0 ? '+' : ''}{dEhp.toFixed(1)}%
+                          </span>
+                          <span className={dStr > 0 ? 'text-success font-bold' : dStr < 0 ? 'text-danger font-bold' : 'text-ink-muted'}>
+                            STR: {dStr > 0 ? '+' : ''}{dStr}%
+                          </span>
+                          <span className={dDur > 0 ? 'text-success font-bold' : dDur < 0 ? 'text-danger font-bold' : 'text-ink-muted'}>
+                            DUR: {dDur > 0 ? '+' : ''}{dDur}%
+                          </span>
+                        </>
+                      )
+                    })()}
+                  </div>
+                )}
+              </div>
+            )}
 
             {selectedWarframe && wfBaseStats && wfModdedStats && (
               <div className="space-y-2 text-xs">
@@ -1138,13 +1261,14 @@ export function BuildSimulatorPanel() {
                     {wpModdedStats.combinedElements.map((el) => (
                       <span
                         key={el.id}
-                        className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
+                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
                           el.isCombined
                             ? 'border-orokin/50 bg-orokin/10 text-orokin-bright'
                             : 'border-border bg-surface text-void'
                         }`}
                       >
-                        {lang === 'zh' ? el.zh : el.en}: {el.amount}
+                        <ElementIcon element={el.id} className="h-3.5 w-3.5" />
+                        <span>{lang === 'zh' ? el.zh : el.en}: {el.amount}</span>
                       </span>
                     ))}
                   </div>

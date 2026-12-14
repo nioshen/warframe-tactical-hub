@@ -1,8 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Award, Check, Package, Search, SlidersHorizontal, Star } from 'lucide-react'
+import { Award, Check, Compass, Package, Search, SlidersHorizontal, Star } from 'lucide-react'
 import { useAppStore } from '../../hooks/useAppStore'
 import type { CatalogWarframe, CatalogWeapon, MasteryStatus } from '../../types/warframe'
-import { calculateMasterySummary, getItemMasteryXp, getMasteryKey } from '../../utils/mastery'
+import {
+  ACQUISITION_META,
+  type AcquisitionSource,
+  calculateMasterySummary,
+  classifyAcquisitionSource,
+  getItemMasteryXp,
+  getMasteryKey,
+} from '../../utils/mastery'
+import { GearCategoryIcon } from '../common/WarframeIcons'
 
 interface MasteryItemRow {
   key: string
@@ -15,6 +23,7 @@ interface MasteryItemRow {
   masteryReq: number
   xp: number
   maxRank: 30 | 40
+  source: AcquisitionSource
 }
 
 const PAGE_SIZE = 48
@@ -35,6 +44,7 @@ export function MasteryTrackerPanel() {
 
   const [category, setCategory] = useState<'all' | 'warframe' | 'Primary' | 'Secondary' | 'Melee'>('all')
   const [statusFilter, setStatusFilter] = useState<'all' | 'unmastered' | MasteryStatus>('all')
+  const [sourceFilter, setSourceFilter] = useState<'all' | AcquisitionSource>('all')
   const [sortBy, setSortBy] = useState<'mr_asc' | 'mr_desc' | 'name'>('mr_asc')
   const [query, setQuery] = useState('')
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
@@ -67,6 +77,12 @@ export function MasteryTrackerPanel() {
       masteryReq: w.masteryReq,
       xp: getItemMasteryXp('warframe'),
       maxRank: 30,
+      source: classifyAcquisitionSource({
+        id: w.id,
+        nameEn: w.nameEn,
+        kind: 'warframe',
+        isPrime: w.isPrime,
+      }),
     }))
     const wpRows: MasteryItemRow[] = weapons.map((w) => ({
       key: getMasteryKey('weapon', w.id),
@@ -79,6 +95,12 @@ export function MasteryTrackerPanel() {
       masteryReq: w.masteryReq,
       xp: getItemMasteryXp('weapon', w.maxRank),
       maxRank: w.maxRank,
+      source: classifyAcquisitionSource({
+        id: w.id,
+        nameEn: w.nameEn,
+        kind: 'weapon',
+        maxRank: w.maxRank,
+      }),
     }))
     return [...wfRows, ...wpRows]
   }, [warframes, weapons])
@@ -87,6 +109,7 @@ export function MasteryTrackerPanel() {
     const q = query.trim().toLowerCase()
     const list = allRows.filter((row) => {
       if (category !== 'all' && row.subKind !== category) return false
+      if (sourceFilter !== 'all' && row.source !== sourceFilter) return false
       const st = masteryMap[row.key] ?? masteryMap[row.id]
       if (statusFilter === 'unmastered' && st === 'mastered') return false
       if (statusFilter !== 'all' && statusFilter !== 'unmastered' && st !== statusFilter) return false
@@ -99,7 +122,7 @@ export function MasteryTrackerPanel() {
       if (sortBy === 'mr_desc') return b.masteryReq - a.masteryReq || a.nameEn.localeCompare(b.nameEn)
       return (lang === 'zh' ? a.nameZh.localeCompare(b.nameZh) : a.nameEn.localeCompare(b.nameEn))
     })
-  }, [allRows, category, statusFilter, sortBy, query, masteryMap, lang])
+  }, [allRows, category, sourceFilter, statusFilter, sortBy, query, masteryMap, lang])
 
   const visibleRows = filtered.slice(0, visibleCount)
 
@@ -263,6 +286,47 @@ export function MasteryTrackerPanel() {
             />
           </div>
         </div>
+
+        {/* Acquisition Source Filter Row */}
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-border/50 pt-2.5">
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-ink-muted mr-1">
+            <Compass className="h-3.5 w-3.5 text-orokin" aria-hidden="true" />
+            <span>{lang === 'zh' ? '入手來源：' : 'Source:'}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setSourceFilter('all')
+              setVisibleCount(PAGE_SIZE)
+            }}
+            className={`rounded-lg border px-2 py-0.5 text-[11px] font-semibold ${
+              sourceFilter === 'all'
+                ? 'border-orokin bg-orokin text-on-orokin'
+                : 'border-border bg-surface text-ink-muted hover:text-ink'
+            }`}
+          >
+            {lang === 'zh' ? '全部來源' : 'All Sources'}
+          </button>
+          {(['market', 'clan', 'prime', 'adversary', 'syndicate', 'boss_quest'] as const).map((src) => {
+            const meta = ACQUISITION_META[src]
+            const active = sourceFilter === src
+            return (
+              <button
+                key={src}
+                type="button"
+                onClick={() => {
+                  setSourceFilter(src)
+                  setVisibleCount(PAGE_SIZE)
+                }}
+                className={`rounded-lg border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                  active ? `${meta.badgeClass} ring-1 ring-orokin` : 'border-border bg-surface text-ink-muted hover:text-ink'
+                }`}
+              >
+                {lang === 'zh' ? meta.zh : meta.en}
+              </button>
+            )
+          })}
+        </div>
       </section>
 
       {/* Mastery Items Grid */}
@@ -287,8 +351,11 @@ export function MasteryTrackerPanel() {
               }`}
             >
               <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
+                <div className="min-w-0 space-y-0.5">
                   <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-orokin-bright">
+                      <GearCategoryIcon category={row.subKind} className="h-3.5 w-3.5" />
+                    </span>
                     <span className="truncate text-sm font-bold text-ink">
                       {lang === 'zh' ? row.nameZh : row.nameEn}
                     </span>
@@ -300,6 +367,12 @@ export function MasteryTrackerPanel() {
                         Lv.40
                       </span>
                     )}
+                    <span
+                      className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold ${ACQUISITION_META[row.source].badgeClass}`}
+                    >
+                      <Compass className="h-2.5 w-2.5" aria-hidden="true" />
+                      <span>{lang === 'zh' ? ACQUISITION_META[row.source].zh : ACQUISITION_META[row.source].en}</span>
+                    </span>
                   </div>
                   <div className="truncate text-[11px] text-ink-muted">
                     {row.nameZh !== row.nameEn ? `${lang === 'zh' ? row.nameEn : row.nameZh} · ` : ''}

@@ -4,6 +4,7 @@ import { useAppStore } from '../../hooks/useAppStore'
 import type { CatalogMod, Polarity } from '../../types/warframe'
 import { getModConflict, isModCompatibleWithItem, POLARITY_LABELS } from '../../utils/simulator'
 import { ModalDialog } from '../common/ModalDialog'
+import { getModRarityAccentClass, PolarityGlyph } from '../common/WarframeIcons'
 
 interface ModPickerDialogProps {
   open: boolean
@@ -109,13 +110,20 @@ export function ModPickerDialog({
               key={pol}
               type="button"
               onClick={() => setPolFilter(pol)}
-              className={`rounded-lg border px-2.5 py-1 text-xs font-medium ${
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium ${
                 polFilter === pol
                   ? 'border-orokin bg-orokin text-on-orokin font-semibold'
                   : 'border-border bg-card text-ink-muted hover:text-ink'
               }`}
             >
-              {pol === 'all' ? (lang === 'zh' ? '全部極性' : 'All') : POLARITY_LABELS[pol].symbol}
+              {pol === 'all' ? (
+                <span>{lang === 'zh' ? '全部極性' : 'All'}</span>
+              ) : (
+                <>
+                  <PolarityGlyph polarity={pol} className="h-3.5 w-3.5" />
+                  <span className="sr-only">{POLARITY_LABELS[pol].en}</span>
+                </>
+              )}
             </button>
           ))}
         </div>
@@ -124,7 +132,6 @@ export function ModPickerDialog({
           {compatibleMods.map((mod) => {
             const conflictWith =
               mod.id === currentModId ? null : getModConflict(mod.id, equippedModIds)
-            const pol = POLARITY_LABELS[mod.polarity]
 
             return (
               <button
@@ -135,7 +142,7 @@ export function ModPickerDialog({
                   onSelectMod(mod.id)
                   onClose()
                 }}
-                className={`flex flex-col justify-between rounded-xl border p-3 text-left transition-colors ${
+                className={`flex flex-col justify-between rounded-xl border p-3 text-left transition-colors ${getModRarityAccentClass(mod)} ${
                   conflictWith
                     ? 'cursor-not-allowed border-border/40 bg-surface/40 opacity-55'
                     : mod.id === currentModId
@@ -154,8 +161,9 @@ export function ModPickerDialog({
                       </div>
                     )}
                   </div>
-                  <span className="shrink-0 rounded-md border border-border bg-surface px-2 py-0.5 font-mono text-xs font-bold text-void">
-                    {mod.maxDrain} {pol?.symbol}
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-surface px-2 py-0.5 font-mono text-xs font-bold text-void">
+                    <span>{mod.maxDrain}</span>
+                    <PolarityGlyph polarity={mod.polarity} className="h-3 w-3" />
                   </span>
                 </div>
 
