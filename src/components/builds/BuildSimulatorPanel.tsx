@@ -2,14 +2,17 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeftRight,
   Check,
+  ClipboardPaste,
   Flame,
   Plus,
   RotateCcw,
   Save,
   Search,
   Share2,
+  ShieldOff,
   SlidersHorizontal,
   Sparkles,
+  Target,
   Trash2,
   Zap,
 } from 'lucide-react'
@@ -23,19 +26,24 @@ import type {
   CatalogMod,
   CatalogWarframe,
   CatalogWeapon,
+  CombatTargetId,
   CustomRivenConfig,
   EquippedArchonShard,
   Polarity,
 } from '../../types/warframe'
+import type { ParsedCommunityBuild } from '../../utils/buildImporter'
 import { encodeBuildToParam } from '../../utils/shareCodec'
 import {
   CYCLABLE_POLARITIES,
   POLARITY_LABELS,
   calculateCapacity,
+  calculateTargetDps,
   calculateWarframeStats,
   calculateWeaponStats,
+  getCritTierMeta,
 } from '../../utils/simulator'
 import { ModalDialog } from '../common/ModalDialog'
+import { BuildImportModal } from './BuildImportModal'
 import { ModPickerDialog } from './ModPickerDialog'
 import { ArchonShardModal, RivenEditorModal } from './RivenAndShardModals'
 
@@ -75,6 +83,10 @@ export function BuildSimulatorPanel() {
   const [arcanePickerSlot, setArcanePickerSlot] = useState<number | null>(null)
   const [rivenEditorOpen, setRivenEditorOpen] = useState(false)
   const [shardPickerSlot, setShardPickerSlot] = useState<number | null>(null)
+  const [importModalOpen, setImportModalOpen] = useState(false)
+
+  const [combatTarget, setCombatTarget] = useState<CombatTargetId>('dummy')
+  const [fullArmorStrip, setFullArmorStrip] = useState(false)
 
   const [copiedShare, setCopiedShare] = useState(false)
   const [savedNotice, setSavedNotice] = useState(false)
@@ -306,6 +318,46 @@ export function BuildSimulatorPanel() {
     [selectedWeapon, allStatsMods, equippedArcanes, maxStacks, riven, activeIncarnonProfile, incarnonChoices]
   )
 
+  const critTierMeta = useMemo(
+    () => (wpModdedStats ? getCritTierMeta(wpModdedStats.critChance) : null),
+    [wpModdedStats]
+  )
+
+  const targetDpsResult = useMemo(
+    () =>
+      wpModdedStats
+        ? calculateTargetDps(wpModdedStats, combatTarget, { maxStacks, fullArmorStrip })
+        : null,
+    [wpModdedStats, combatTarget, maxStacks, fullArmorStrip]
+  )
+
+  const applyImportedBuild = (parsed: ParsedCommunityBuild) => {
+    if (parsed.itemId) {
+      setItemKind(parsed.itemKind)
+      setItemId(parsed.itemId)
+      if (parsed.itemKind === 'warframe') {
+        const wf = warframes.find((w) => w.id === parsed.itemId)
+        setBuildName(`${wf ? (lang === 'zh' ? wf.nameZh : wf.nameEn) : parsed.itemId} (Imported)`)
+        setAuraPolOverride(wf?.auraPolarity ?? null)
+        setSlotPolarities(Array.from({ length: 8 }, (_, idx) => wf?.polarities[idx] ?? null))
+        setIncarnonChoices({})
+      } else {
+        const wp = weapons.find((w) => w.id === parsed.itemId)
+        setBuildName(`${wp ? (lang === 'zh' ? wp.nameZh : wp.nameEn) : parsed.itemId} (Imported)`)
+        setAuraPolOverride(wp?.stancePolarity ?? null)
+        setSlotPolarities(Array.from({ length: 8 }, (_, idx) => wp?.polarities[idx] ?? null))
+        setIncarnonChoices(getIncarnonProfile(parsed.itemId)?.defaultSelections ?? {})
+      }
+    }
+    setHasPotato(true)
+    setAuraOrStanceId(parsed.auraOrStanceId)
+    setExilusId(parsed.exilusId)
+    setSlotModIds(parsed.slotModIds)
+    setArcaneIds(parsed.arcaneIds)
+    setRiven({ enabled: false, stats: [] })
+    setArchonShards(Array(5).fill(null))
+  }
+
   const handleSlotTap = (idx: number) => {
     if (!swapMode) {
       setModPickerTarget({ type: 'normal', index: idx })
@@ -497,6 +549,15 @@ export function BuildSimulatorPanel() {
                       : (lang === 'zh' ? '點選槽位交換...' : 'Select 2 slots...'))
                   : (lang === 'zh' ? '交換槽位 (Swap)' : 'Swap Slots')}
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setImportModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-orokin/50 bg-orokin/10 px-3 py-2 text-xs font-semibold text-orokin-bright hover:bg-orokin/20"
+            >
+              <ClipboardPaste className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{lang === 'zh' ? '匯入配卡 (Import)' : 'Import'}</span>
             </button>
 
             <button
@@ -923,10 +984,53 @@ export function BuildSimulatorPanel() {
 
             {selectedWeapon && wpBaseStats && wpModdedStats && (
               <div className="space-y-2 text-xs">
+                <div className="flex items-center justify-between border-b border-border/40 pb-1.5">
+                  <span className="text-ink-muted">{lang === 'zh' ? '單發總傷害 Total DMG' : 'Total Damage'}</span>
+                  <div className="font-mono font-semibold text-ink">
+                    <span>{wpModdedStats.totalDamagePerShot.toLocaleString()}</span>
+                    {wpModdedStats.totalDamagePerShot !== wpBaseStats.totalDamagePerShot && (
+                      <span className={`ml-2 text-[11px] ${wpModdedStats.totalDamagePerShot > wpBaseStats.totalDamagePerShot ? 'text-success' : 'text-danger'}`}>
+                        ({wpModdedStats.totalDamagePerShot > wpBaseStats.totalDamagePerShot ? '+' : ''}
+                        {(Math.round((wpModdedStats.totalDamagePerShot - wpBaseStats.totalDamagePerShot) * 10) / 10).toLocaleString()})
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between border-b border-border/40 pb-1.5">
+                  <span className="text-ink-muted">{lang === 'zh' ? '多重射擊 Multishot' : 'Multishot'}</span>
+                  <div className="font-mono font-semibold text-ink">
+                    <span>{wpModdedStats.multishot.toLocaleString()}</span>
+                    {wpModdedStats.multishot !== wpBaseStats.multishot && (
+                      <span className={`ml-2 text-[11px] ${wpModdedStats.multishot > wpBaseStats.multishot ? 'text-success' : 'text-danger'}`}>
+                        ({wpModdedStats.multishot > wpBaseStats.multishot ? '+' : ''}
+                        {(Math.round((wpModdedStats.multishot - wpBaseStats.multishot) * 10) / 10).toLocaleString()})
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between border-b border-border/40 pb-1.5">
+                  <span className="text-ink-muted">{lang === 'zh' ? '暴擊率 Crit Chance' : 'Crit Chance'}</span>
+                  <div className="flex items-center gap-1.5 font-mono font-semibold">
+                    {critTierMeta && (
+                      <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${critTierMeta.badgeClass}`}>
+                        {lang === 'zh' ? critTierMeta.labelZh : critTierMeta.labelEn}
+                      </span>
+                    )}
+                    <span className={critTierMeta?.colorClass ?? 'text-ink'}>
+                      {(Math.round(wpModdedStats.critChance * 1000) / 10).toLocaleString()}%
+                    </span>
+                    {Math.round((wpModdedStats.critChance - wpBaseStats.critChance) * 1000) !== 0 && (
+                      <span className={`text-[11px] ${wpModdedStats.critChance > wpBaseStats.critChance ? 'text-success' : 'text-danger'}`}>
+                        ({wpModdedStats.critChance > wpBaseStats.critChance ? '+' : ''}
+                        {(Math.round((wpModdedStats.critChance - wpBaseStats.critChance) * 1000) / 10).toLocaleString()}%)
+                      </span>
+                    )}
+                  </div>
+                </div>
+
                 {[
-                  { label: lang === 'zh' ? '單發總傷害 Total DMG' : 'Total Damage', base: wpBaseStats.totalDamagePerShot, mod: wpModdedStats.totalDamagePerShot },
-                  { label: lang === 'zh' ? '多重射擊 Multishot' : 'Multishot', base: wpBaseStats.multishot, mod: wpModdedStats.multishot },
-                  { label: lang === 'zh' ? '暴擊率 Crit Chance' : 'Crit Chance', base: Math.round(wpBaseStats.critChance * 1000) / 10, mod: Math.round(wpModdedStats.critChance * 1000) / 10, unit: '%' },
                   { label: lang === 'zh' ? '暴擊倍率 Crit Mult' : 'Crit Multiplier', base: wpBaseStats.critMultiplier, mod: wpModdedStats.critMultiplier, unit: 'x' },
                   { label: lang === 'zh' ? '觸發機率 Status' : 'Status Chance', base: Math.round(wpBaseStats.statusChance * 1000) / 10, mod: Math.round(wpModdedStats.statusChance * 1000) / 10, unit: '%' },
                   { label: lang === 'zh' ? '射速 / 攻速 Rate' : 'Fire Rate', base: wpBaseStats.fireRate, mod: wpModdedStats.fireRate },
@@ -948,6 +1052,82 @@ export function BuildSimulatorPanel() {
                     </div>
                   )
                 })}
+
+                {/* Target Simulation DPS Box */}
+                {targetDpsResult && (
+                  <div className="mt-2 rounded-xl border border-orokin/40 bg-surface/80 p-3 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 text-xs font-bold text-orokin-bright">
+                        <Target className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{lang === 'zh' ? '實戰目標 DPS 模擬 (Target Sim)' : 'Target Combat DPS Sim'}</span>
+                      </span>
+                      {(combatTarget === 'sp_grineer' || combatTarget === 'scaldra_1999') && (
+                        <button
+                          type="button"
+                          onClick={() => setFullArmorStrip((s) => !s)}
+                          className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10px] font-bold ${
+                            fullArmorStrip
+                              ? 'border-success bg-success/15 text-success'
+                              : 'border-border bg-card text-ink-muted hover:text-ink'
+                          }`}
+                        >
+                          <ShieldOff className="h-3 w-3" aria-hidden="true" />
+                          <span>{lang === 'zh' ? '全剝甲 100%' : 'Full Strip 100%'}</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                      {([
+                        { id: 'dummy', zh: '無甲木樁', en: 'Dummy' },
+                        { id: 'sp_grineer', zh: 'SP Grineer', en: 'SP Grineer' },
+                        { id: 'sp_corpus', zh: 'SP Corpus', en: 'SP Corpus' },
+                        { id: 'scaldra_1999', zh: '1999 熾蛇軍', en: '1999 Scaldra' },
+                      ] as const).map((tgt) => (
+                        <button
+                          key={tgt.id}
+                          type="button"
+                          onClick={() => setCombatTarget(tgt.id)}
+                          className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors ${
+                            combatTarget === tgt.id
+                              ? 'border-orokin bg-orokin text-on-orokin'
+                              : 'border-border bg-card text-ink-muted hover:text-ink'
+                          }`}
+                        >
+                          {lang === 'zh' ? tgt.zh : tgt.en}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div className="rounded-lg border border-border/60 bg-card px-2.5 py-1.5">
+                        <div className="text-[10px] text-ink-muted">{lang === 'zh' ? '實戰有效爆發 DPS' : 'Effective Burst'}</div>
+                        <div className="font-mono text-sm font-bold text-orokin-bright">
+                          {targetDpsResult.effectiveBurstDps.toLocaleString()}
+                        </div>
+                      </div>
+                      <div className="rounded-lg border border-border/60 bg-card px-2.5 py-1.5">
+                        <div className="text-[10px] text-ink-muted">{lang === 'zh' ? '實戰有效持續 DPS' : 'Effective Sustained'}</div>
+                        <div className="font-mono text-sm font-bold text-ink">
+                          {targetDpsResult.effectiveSustainedDps.toLocaleString()}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                      {targetDpsResult.armorDrPercent > 0 && (
+                        <span className="rounded border border-danger/40 bg-danger/10 px-1.5 py-0.5 font-mono text-danger">
+                          {lang === 'zh' ? `剩餘護甲減傷 -${targetDpsResult.armorDrPercent}%` : `Armor DR -${targetDpsResult.armorDrPercent}%`}
+                        </span>
+                      )}
+                      {targetDpsResult.activeModifiers.map((m) => (
+                        <span key={m.en} className="rounded border border-void/40 bg-void/10 px-1.5 py-0.5 font-medium text-void">
+                          {pickText(m, lang)}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {/* Auto-Combined Elemental Breakdown */}
                 <div className="pt-2 border-t border-border/40 space-y-1.5">
@@ -1189,6 +1369,16 @@ export function BuildSimulatorPanel() {
           }}
         />
       )}
+
+      {/* Community Build Importer Sheet */}
+      <BuildImportModal
+        open={importModalOpen}
+        onClose={() => setImportModalOpen(false)}
+        warframes={warframes}
+        weapons={weapons}
+        mods={mods}
+        onApply={applyImportedBuild}
+      />
     </div>
   )
 }

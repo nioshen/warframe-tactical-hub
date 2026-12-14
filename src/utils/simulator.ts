@@ -6,6 +6,7 @@ import type {
   CatalogMod,
   CatalogWarframe,
   CatalogWeapon,
+  CombatTargetId,
   CustomRivenConfig,
   EquippedArchonShard,
   Polarity,
@@ -610,5 +611,153 @@ export function calculateWeaponStats(
     elements,
     combinedElements,
     incarnonNotes: incarnon?.notes ?? [],
+  }
+}
+
+export interface CritTierMeta {
+  tier: number
+  labelZh: string
+  labelEn: string
+  colorClass: string
+  badgeClass: string
+}
+
+export function getCritTierMeta(critChance: number): CritTierMeta {
+  if (critChance >= 3) {
+    return {
+      tier: 4,
+      labelZh: '紅暴!! (Tier 4+)',
+      labelEn: 'Red!! Crit',
+      colorClass: 'text-rose-600 dark:text-rose-400',
+      badgeClass: 'border-rose-500/50 bg-rose-500/15 text-rose-700 dark:text-rose-300',
+    }
+  }
+  if (critChance >= 2) {
+    return {
+      tier: 3,
+      labelZh: '紅暴 (Tier 3)',
+      labelEn: 'Red Crit',
+      colorClass: 'text-red-600 dark:text-red-400',
+      badgeClass: 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300',
+    }
+  }
+  if (critChance >= 1) {
+    return {
+      tier: 2,
+      labelZh: '橘暴 (Tier 2)',
+      labelEn: 'Orange Crit',
+      colorClass: 'text-orange-600 dark:text-orange-400',
+      badgeClass: 'border-orange-500/40 bg-orange-500/10 text-orange-700 dark:text-orange-300',
+    }
+  }
+  return {
+    tier: critChance >= 0.05 ? 1 : 0,
+    labelZh: '黃暴 (Tier 1)',
+    labelEn: 'Yellow Crit',
+    colorClass: 'text-amber-600 dark:text-amber-400',
+    badgeClass: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+  }
+}
+
+export interface TargetDpsResult {
+  targetId: CombatTargetId
+  effectiveBurstDps: number
+  effectiveSustainedDps: number
+  armorDrPercent: number
+  effectiveMultiplier: number
+  activeModifiers: BilingualText[]
+}
+
+export function calculateTargetDps(
+  stats: ModdedWeaponStats,
+  targetId: CombatTargetId,
+  options: { maxStacks: boolean; fullArmorStrip: boolean }
+): TargetDpsResult {
+  if (targetId === 'dummy') {
+    return {
+      targetId,
+      effectiveBurstDps: stats.burstDps,
+      effectiveSustainedDps: stats.sustainedDps,
+      armorDrPercent: 0,
+      effectiveMultiplier: 1,
+      activeModifiers: [],
+    }
+  }
+
+  const activeModifiers: BilingualText[] = []
+  let armor = targetId === 'sp_grineer' || targetId === 'scaldra_1999' ? 2700 : 0
+  if (armor > 0) {
+    if (options.fullArmorStrip) {
+      armor = 0
+      activeModifiers.push({ zh: '100% 全剝甲', en: '100% Armor Strip' })
+    } else {
+      if ((stats.elements.corrosive ?? 0) > 0) {
+        armor *= 0.2
+        activeModifiers.push({ zh: '腐蝕 -80% 甲', en: 'Corrosive -80% Armor' })
+      }
+      if ((stats.elements.heat ?? 0) > 0) {
+        armor *= 0.5
+        activeModifiers.push({ zh: '火焰 -50% 甲', en: 'Heat -50% Armor' })
+      }
+    }
+  }
+
+  const armorDr = armor > 0 ? armor / (armor + 300) : 0
+  const armorDmgMult = 1 - armorDr
+
+  let statusMult = 1
+  if (targetId === 'sp_grineer' || targetId === 'scaldra_1999') {
+    if ((stats.elements.viral ?? 0) > 0) {
+      statusMult = options.maxStacks ? 4.25 : 2.0
+      activeModifiers.push({
+        zh: `病毒 ${statusMult}x 生命增傷`,
+        en: `Viral ${statusMult}x Health`,
+      })
+    }
+  } else if (targetId === 'sp_corpus') {
+    if ((stats.elements.magnetic ?? 0) > 0) {
+      statusMult = options.maxStacks ? 4.25 : 2.0
+      activeModifiers.push({
+        zh: `磁力 ${statusMult}x 破盾`,
+        en: `Magnetic ${statusMult}x Shield`,
+      })
+    }
+    if ((stats.elements.toxin ?? 0) > 0) {
+      activeModifiers.push({ zh: '毒素繞過護盾', en: 'Toxin Shield Bypass' })
+    }
+  }
+
+  const weakIds =
+    targetId === 'sp_grineer'
+      ? ['impact', 'corrosive']
+      : targetId === 'scaldra_1999'
+        ? ['corrosive', 'impact']
+        : ['puncture', 'magnetic']
+
+  let totalWeight = 0
+  let weightedSum = 0
+  for (const el of stats.combinedElements) {
+    const mult = weakIds.includes(el.id) ? 1.5 : 1.0
+    totalWeight += el.amount
+    weightedSum += el.amount * mult
+  }
+  const factionWeakMult = totalWeight > 0 ? weightedSum / totalWeight : 1
+  if (factionWeakMult > 1.05) {
+    activeModifiers.push({
+      zh: `派系弱點加權 x${Math.round(factionWeakMult * 100) / 100}`,
+      en: `Weakness x${Math.round(factionWeakMult * 100) / 100}`,
+    })
+  }
+
+  const effectiveMultiplier = Math.round(armorDmgMult * statusMult * factionWeakMult * 100) / 100
+  return {
+    targetId,
+    effectiveBurstDps: Math.round(stats.burstDps * armorDmgMult * statusMult * factionWeakMult),
+    effectiveSustainedDps: Math.round(
+      stats.sustainedDps * armorDmgMult * statusMult * factionWeakMult
+    ),
+    armorDrPercent: Math.round(armorDr * 1000) / 10,
+    effectiveMultiplier,
+    activeModifiers,
   }
 }

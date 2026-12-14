@@ -230,6 +230,9 @@ export function SyncModal({ open, onClose }: { open: boolean; onClose: () => voi
 export function IncomingSyncPrompt() {
   const { lang, pendingIncomingSync, confirmIncomingSync, dismissIncomingSync } = useAppStore()
   if (!pendingIncomingSync) return null
+  const masteredCount = Object.values(pendingIncomingSync.masteryMap ?? {}).filter(
+    (v) => v === 'mastered'
+  ).length
 
   return (
     <ModalDialog
@@ -238,8 +241,8 @@ export function IncomingSyncPrompt() {
       title={lang === 'zh' ? '偵測到跨裝置同步資料' : 'Incoming Sync Data Detected'}
       subtitle={
         lang === 'zh'
-          ? `包含 ${pendingIncomingSync.farmingList.length} 項待農清單、${pendingIncomingSync.completedRoadmapIds.length} 項路線進度與 ${pendingIncomingSync.savedBuilds.length} 套配卡`
-          : `Contains ${pendingIncomingSync.farmingList.length} farm items, ${pendingIncomingSync.completedRoadmapIds.length} milestones, ${pendingIncomingSync.savedBuilds.length} builds`
+          ? `包含 ${pendingIncomingSync.farmingList.length} 項待農清單、${pendingIncomingSync.completedRoadmapIds.length} 項路線進度、${pendingIncomingSync.savedBuilds.length} 套配卡${masteredCount > 0 ? ` 與 ${masteredCount} 項精通紀錄` : ''}`
+          : `Contains ${pendingIncomingSync.farmingList.length} farm items, ${pendingIncomingSync.completedRoadmapIds.length} milestones, ${pendingIncomingSync.savedBuilds.length} builds${masteredCount > 0 ? ` & ${masteredCount} mastered items` : ''}`
       }
       maxWidthClass="max-w-md"
     >

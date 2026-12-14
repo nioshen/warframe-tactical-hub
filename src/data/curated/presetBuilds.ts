@@ -1402,4 +1402,205 @@ export const PRESET_BUILDS: PresetBuild[] = [
       },
     ],
   },
+  {
+    id: 'build-cyte-09',
+    itemId: 'cyte-09',
+    itemKind: 'warframe',
+    name: { zh: 'Cyte-09 · 1999 穿牆弱點狙擊＆彈藥補給', en: 'Cyte-09 · Wall-Hack Sniper & Resupply' },
+    aliases: ['cyte-09', 'cyte09', '1999戰甲', '狙擊甲', '穿牆狙'],
+    roleTags: [
+      { zh: '顯赫狙擊穿牆紅暴', en: 'Neutralizer Wall-Bang Crit' },
+      { zh: '無限彈藥兼弱點傷害翻倍', en: 'Ammo Resupply & Weakpoint' },
+    ],
+    variants: [
+      {
+        tier: 'starter',
+        label: { zh: '0 極化低配雙高強持開荒版', en: 'Starter 0-Forma Strength/Dur' },
+        auraOrStanceId: 'corrosive-projection',
+        exilusId: null,
+        modIds: [
+          'intensify',
+          'continuity',
+          'flow',
+          'streamline',
+          'stretch',
+          'equilibrium',
+          'augur-secrets',
+          null,
+        ],
+        arcanes: [{ zh: '保衛者 / 能量（擇一即可）', en: 'Arcane Guardian / Energize' }],
+        synergySummary: {
+          zh: '1 技透視全場牆體與弱點、2 技無冷卻自補全元素彈藥＋無限彈匣、4 技召喚顯赫狙擊「中和者（Neutralizer）」直接隔牆爆頭清怪！開荒優先拉高強度與持續時間即可。',
+          en: 'Seek highlights weakpoints through walls, Resupply feeds forced elemental ammo, and Neutralizer deletes steel path rooms through cover.',
+        },
+        substitutes: [
+          {
+            originalModId: 'equilibrium',
+            substituteModId: 'vitality',
+            reason: { zh: '前期缺回藍與防禦可暫換生命力確保容錯', en: 'Swap Vitality for extra comfort if energy orbs feel sparse' },
+          },
+        ],
+      },
+      {
+        tier: 'endgame',
+        label: { zh: '鋼韌畢業 高強長持翻滾隱身狙擊流', en: 'Steel Path Endgame Neutralizer' },
+        auraOrStanceId: 'corrosive-projection',
+        exilusId: 'preparation',
+        modIds: [
+          'precision-intensify',
+          'blind-rage',
+          'primed-continuity',
+          'narrow-minded',
+          'primed-flow',
+          'equilibrium',
+          'rolling-guard',
+          'augur-secrets',
+        ],
+        arcanes: [
+          { zh: '奧術偽裝 / 黃昏（Crepuscular）＋ 堅決（Steadfast）', en: 'Arcane Crepuscular + Arcane Steadfast' },
+        ],
+        archonShards: [
+          { zh: '紅石 ×2 技能強度、黃石 ×2 施法速度＋初始能量', en: '2x Crimson Strength, 2x Amber Cast Speed / Energy' },
+        ],
+        helminth: { zh: '可將 3 技換為「滋養（Nourish）」或保留 3 技維持無限隱身續航', en: 'Keep Evade for permanent invisibility or subsume Nourish' },
+        synergySummary: {
+          zh: '3 技隱身期間只要持續爆頭就能無限延長隱身秒數！「精準聚精會神（Precision Intensify）」讓 4 技顯赫狙擊額外 +90% 強度且不吃負範圍影響，配合 2 技自選元素子彈穿牆一槍掃出一條血路。',
+          en: 'Precision Intensify gives +90% Strength straight to Neutralizer while Narrow Minded extends Evade invisibility on every weakpoint headshot.',
+        },
+        substitutes: [
+          {
+            originalModId: 'precision-intensify',
+            substituteModId: 'transient-fortitude',
+            reason: { zh: '若希望 1/2 技也吃高強度可改裝瞬時堅毅', en: 'Use Transient Fortitude if scaling Seek/Resupply alongside Neutralizer' },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'build-coda-bassocyst',
+    itemId: 'coda-bassocyst',
+    itemKind: 'weapon',
+    weaponCategory: 'Primary',
+    name: { zh: 'Coda Bassocyst（終戰重低音）· 1999 次世代病毒火霰彈', en: 'Coda Bassocyst · 1999 Endgame Shotgun' },
+    aliases: ['coda bassocyst', '終戰重低音', '1999霰彈', 'coda', '終戰武器'],
+    roleTags: [
+      { zh: 'Coda 40 級極限霰彈槍', en: 'Rank 40 Coda Shotgun' },
+      { zh: '次要射擊自帶爆炸範圍衝擊波', en: 'Alt-Fire Explosive Wave' },
+    ],
+    variants: [
+      {
+        tier: 'endgame',
+        label: { zh: '鋼韌畢業 鍍金雙暴＋病毒＋火焰', en: 'Steel Path Galvanized Viral + Heat' },
+        auraOrStanceId: null,
+        exilusId: null,
+        modIds: [
+          'galvanized-hell',
+          'galvanized-savvy',
+          'critical-deceleration',
+          'primed-ravage',
+          'primed-point-blank',
+          'toxic-barrage',
+          'frigid-blast',
+          'scattering-inferno',
+        ],
+        arcanes: [{ zh: '主要・無情 (Primary Merciless) 或 死首', en: 'Primary Merciless / Deadhead' }],
+        synergySummary: {
+          zh: '擁有極高基礎傷害與 40% 基礎觸發率的 1999 頂尖 Coda 霰彈槍！配出「病毒＋火焰」與「鍍金獵手（Galvanized Savvy）」乘算增傷（次要射擊波動範圍也能觸發異況），推薦埃莉諾商店挑「火焰／毒素」52%+ 底傷入手！',
+          en: 'Massive 40% status chance + huge base damage makes Galvanized Savvy + Viral/Heat obliterate Steel Path crowds and Acolytes.',
+        },
+        substitutes: [
+          {
+            originalModId: 'primed-ravage',
+            substituteModId: 'blaze',
+            reason: { zh: '缺破滅 Prime 時可暫裝烈焰或通用銀雙暴', en: 'Use Blaze or regular Ravage until Primed Ravage' },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'build-reconifex',
+    itemId: 'reconifex',
+    itemKind: 'weapon',
+    weaponCategory: 'Primary',
+    name: { zh: 'Reconifex（1999 偵察機槍）· 主動完美換彈灼熱重機槍', en: 'Reconifex · Active Reload Heat LMG' },
+    aliases: ['reconifex', '1999機槍', '偵察機槍', '完美換彈'],
+    roleTags: [
+      { zh: '完美換彈賦予必定火焰異常＋傷害', en: 'Perfect Reload Guaranteed Heat' },
+      { zh: '高射速高彈匣壓制掃圖', en: 'High-Capacity LMG Sustain' },
+    ],
+    variants: [
+      {
+        tier: 'endgame',
+        label: { zh: '鋼韌畢業 病毒切割＋強制火傷掃圖', en: 'Steel Path Viral/Slash + Reload Heat' },
+        auraOrStanceId: null,
+        exilusId: 'vigilante-supplies',
+        modIds: [
+          'galvanized-chamber',
+          'galvanized-aptitude',
+          'critical-delay',
+          'vital-sense',
+          'malignant-force',
+          'rime-rounds',
+          'vile-acceleration',
+          'hunter-munitions',
+        ],
+        arcanes: [{ zh: '主要・無情 (Primary Merciless)', en: 'Primary Merciless' }],
+        synergySummary: {
+          zh: '換彈時在金色區域按下換彈鍵（主動完美換彈），不僅瞬間補滿子彈，下一輪彈匣還會自帶不合元素的「額外火焰＋強制火焰觸發」！搭配卡片出「病毒＋獵人戰備切割」，一把槍同時穩定掛滿病毒、切割與火焰！',
+          en: 'Timing the Active Reload adds non-combining bonus Heat + guaranteed Heat procs! Mod Viral + Hunter Munitions for triple-status melting.',
+        },
+        substitutes: [
+          {
+            originalModId: 'hunter-munitions',
+            substituteModId: 'hellfire',
+            reason: { zh: '打 1999 熾蛇軍或偏好直傷可將獵人戰備換為火焰/電擊配腐蝕', en: 'Swap Hunter Munitions for elemental damage against Scaldra' },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'build-dual-coda-torxica',
+    itemId: 'dual-coda-torxica',
+    itemKind: 'weapon',
+    weaponCategory: 'Secondary',
+    name: { zh: 'Dual Coda Torxica（終戰雙子毒星）· 1999 冰霧擴散雙槍', en: 'Dual Coda Torxica · 1999 Viral/Heat Pistols' },
+    aliases: ['dual coda torxica', 'torxica', '終戰雙子毒星', 'coda副手', '1999雙槍'],
+    roleTags: [
+      { zh: '擊殺釋放追蹤毒冰孢子範圍緩速', en: 'Kill Spore Chain & Viral/Cold' },
+      { zh: '25% 雙暴＋28% 高觸發全能副手', en: 'Balanced Crit & Status Coda' },
+    ],
+    variants: [
+      {
+        tier: 'endgame',
+        label: { zh: '鋼韌畢業 鍍金雙暴＋病毒火焰流', en: 'Steel Path Galvanized Viral + Heat' },
+        auraOrStanceId: null,
+        exilusId: null,
+        modIds: [
+          'galvanized-diffusion',
+          'galvanized-shot',
+          'creeping-bullseye',
+          'primed-target-cracker',
+          'lethal-torrent',
+          'frostbite',
+          'pistol-pestilence',
+          'primed-heated-charge',
+        ],
+        arcanes: [{ zh: '次要・瀑布閃焰 (Cascadia Flare) 或 死首', en: 'Cascadia Flare / Secondary Merciless' }],
+        synergySummary: {
+          zh: '具備 25% 暴率與 28% 觸發的頂尖 Coda 雙持機槍！擊殺敵人會在場上留下追蹤孢子造成冰/毒擴散，配合鍍金雙卡、病毒與火焰裝填 Prime 觸發瀑布閃焰 +480% 增傷，清雜兵與高血精英表現皆極強！',
+          en: '25% crit + 28% status scales effortlessly with Galvanized Shot, Viral + Primed Heated Charge, and Cascadia Flare.',
+        },
+        substitutes: [
+          {
+            originalModId: 'primed-heated-charge',
+            substituteModId: 'primed-pistol-gambit',
+            reason: { zh: '若沒有火焰裝填 Prime 可補高暴率或改裝 Scorch', en: 'Use Scorch or Primed Pistol Gambit until Primed Heated Charge' },
+          },
+        ],
+      },
+    ],
+  },
 ]

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import {
+  Award,
   Bookmark,
   CheckCircle2,
   Circle,
@@ -19,6 +20,7 @@ import { PROGRESSION_ROADMAP } from '../../data/curated/roadmap'
 import { useAppStore } from '../../hooks/useAppStore'
 import { pickText } from '../../i18n/translations'
 import { encodeBuildToParam } from '../../utils/shareCodec'
+import { MasteryTrackerPanel } from './MasteryTrackerPanel'
 import { RoadmapModal } from './RoadmapModal'
 import { SyncModal } from './SyncModal'
 
@@ -40,6 +42,9 @@ export function MyTennoView() {
     setGuidesSubTab,
     setBuildsMode,
     setFocusedId,
+    myTennoSubTab,
+    setMyTennoSubTab,
+    masteryMap,
     playerFilter,
     setPlayerFilter,
   } = useAppStore()
@@ -51,6 +56,7 @@ export function MyTennoView() {
   const totalMilestones = PROGRESSION_ROADMAP.reduce((acc, s) => acc + s.items.length, 0)
   const completedCount = completedRoadmapIds.length
   const progressPct = totalMilestones > 0 ? Math.round((completedCount / totalMilestones) * 100) : 0
+  const masteredItemsCount = Object.values(masteryMap).filter((v) => v === 'mastered').length
 
   const syncRoadmapToFilter = () => {
     const hasSp = completedRoadmapIds.includes('rm-unlock-sp') || completedRoadmapIds.includes('rm-incarnon-circuit')
@@ -136,6 +142,44 @@ export function MyTennoView() {
           </button>
         </div>
       </div>
+
+      {/* Sub-Tab Toggle: Overview vs Mastery Tracker */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
+        <button
+          type="button"
+          onClick={() => setMyTennoSubTab('overview')}
+          className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs sm:text-sm font-semibold transition-colors ${
+            myTennoSubTab === 'overview'
+              ? 'border-orokin bg-orokin text-on-orokin'
+              : 'border-border bg-card text-ink-muted hover:text-ink'
+          }`}
+        >
+          <ListChecks className="h-4 w-4" aria-hidden="true" />
+          <span>{lang === 'zh' ? '指揮台與待農清單' : 'Overview & Lists'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setMyTennoSubTab('mastery')}
+          className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs sm:text-sm font-semibold transition-colors ${
+            myTennoSubTab === 'mastery'
+              ? 'border-orokin bg-orokin text-on-orokin'
+              : 'border-border bg-card text-ink-muted hover:text-ink'
+          }`}
+        >
+          <Award className="h-4 w-4" aria-hidden="true" />
+          <span>
+            {lang === 'zh'
+              ? `精通段位追蹤 (${masteredItemsCount})`
+              : `Mastery Tracker (${masteredItemsCount})`}
+          </span>
+        </button>
+      </div>
+
+      {myTennoSubTab === 'mastery' ? (
+        <MasteryTrackerPanel />
+      ) : (
+        <>
 
       {/* Farming Todo List */}
       <section className="rounded-2xl border border-border bg-card p-4 space-y-3">
@@ -400,6 +444,8 @@ export function MyTennoView() {
           ))}
         </div>
       </section>
+        </>
+      )}
 
       <SyncModal open={syncOpen} onClose={() => setSyncOpen(false)} />
       <RoadmapModal open={roadmapOpen} onClose={() => setRoadmapOpen(false)} />

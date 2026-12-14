@@ -29,6 +29,7 @@ export function HubView({
     setGuidesSubTab,
     setBuildsMode,
     setToolsSubTab,
+    setMyTennoSubTab,
     setFocusedId,
     farmingList,
     completedRoadmapIds,
@@ -110,6 +111,7 @@ export function HubView({
     { label: 'Torid Incarnon', action: () => { setActiveTab('builds'); setBuildsMode('curated'); setFocusedId('build-torid-incarnon') } },
     { label: 'Revenant Prime', action: () => { setActiveTab('builds'); setBuildsMode('curated'); setFocusedId('build-revenant-prime') } },
     { label: lang === 'zh' ? '1999 & 週常' : '1999 & Weekly', action: () => { setActiveTab('tools'); setToolsSubTab('weekly') } },
+    { label: lang === 'zh' ? '精通追蹤' : 'Mastery Tracker', action: () => { setActiveTab('my-tenno'); setMyTennoSubTab('mastery') } },
   ]
 
   return (

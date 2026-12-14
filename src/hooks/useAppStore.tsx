@@ -5,6 +5,9 @@ import type {
   GuidesSubTab,
   Language,
   MainTab,
+  MasteryMap,
+  MasteryStatus,
+  MyTennoSubTab,
   PlayerStateFilter,
   PresetBuild,
   PresetBuildVariant,
@@ -24,6 +27,7 @@ const STORAGE_KEYS = {
   bookmarks: 'tenno_hub_bookmarks',
   roadmap: 'tenno_hub_roadmap',
   builds: 'tenno_hub_builds',
+  mastery: 'tenno_hub_mastery',
 }
 
 function readJsonStorage<T>(key: string, fallback: T): T {
@@ -65,6 +69,8 @@ interface AppStoreContextValue {
   setBuildsMode: (mode: BuildsSubMode) => void
   toolsSubTab: ToolsSubTab
   setToolsSubTab: (sub: ToolsSubTab) => void
+  myTennoSubTab: MyTennoSubTab
+  setMyTennoSubTab: (sub: MyTennoSubTab) => void
   focusedId: string | null
   setFocusedId: (id: string | null) => void
   playerFilter: PlayerStateFilter
@@ -81,6 +87,9 @@ interface AppStoreContextValue {
   savedBuilds: SavedBuild[]
   saveCustomBuild: (build: Omit<SavedBuild, 'id' | 'updatedAt'>) => void
   deleteSavedBuild: (id: string) => void
+  masteryMap: MasteryMap
+  setMasteryStatus: (key: string, status: MasteryStatus | null) => void
+  bulkSetMasteryStatus: (keys: string[], status: MasteryStatus | null) => void
   simulatorDraft: SimulatorDraft | null
   setSimulatorDraft: (draft: SimulatorDraft | null) => void
   openPresetInSimulator: (preset: PresetBuild, variant: PresetBuildVariant) => void
@@ -117,6 +126,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [guidesSubTab, setGuidesSubTab] = useState<GuidesSubTab>('resources')
   const [buildsMode, setBuildsMode] = useState<BuildsSubMode>('curated')
   const [toolsSubTab, setToolsSubTab] = useState<ToolsSubTab>('elements')
+  const [myTennoSubTab, setMyTennoSubTab] = useState<MyTennoSubTab>('overview')
   const [focusedId, setFocusedId] = useState<string | null>(null)
   const [isSearchOpen, setSearchOpen] = useState(false)
 
@@ -134,6 +144,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   )
   const [savedBuilds, setSavedBuilds] = useState<SavedBuild[]>(() =>
     readJsonStorage(STORAGE_KEYS.builds, [])
+  )
+  const [masteryMap, setMasteryMap] = useState<MasteryMap>(() =>
+    readJsonStorage(STORAGE_KEYS.mastery, {})
   )
 
   const [simulatorDraft, setSimulatorDraft] = useState<SimulatorDraft | null>(null)
@@ -175,8 +188,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       localStorage.setItem(STORAGE_KEYS.bookmarks, JSON.stringify(bookmarkedIds))
       localStorage.setItem(STORAGE_KEYS.roadmap, JSON.stringify(completedRoadmapIds))
       localStorage.setItem(STORAGE_KEYS.builds, JSON.stringify(savedBuilds))
+      localStorage.setItem(STORAGE_KEYS.mastery, JSON.stringify(masteryMap))
     } catch {}
-  }, [playerFilter, farmingList, bookmarkedIds, completedRoadmapIds, savedBuilds])
+  }, [playerFilter, farmingList, bookmarkedIds, completedRoadmapIds, savedBuilds, masteryMap])
 
   // Parse URL params (?build= or ?sync=) on mount + Ctrl/Cmd+K listener
   useEffect(() => {
@@ -275,6 +289,29 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setSavedBuilds((prev) => prev.filter((b) => b.id !== id))
   }, [])
 
+  const setMasteryStatus = useCallback((key: string, status: MasteryStatus | null) => {
+    setMasteryMap((prev) => {
+      const next = { ...prev }
+      if (!status || prev[key] === status) {
+        delete next[key]
+      } else {
+        next[key] = status
+      }
+      return next
+    })
+  }, [])
+
+  const bulkSetMasteryStatus = useCallback((keys: string[], status: MasteryStatus | null) => {
+    setMasteryMap((prev) => {
+      const next = { ...prev }
+      for (const k of keys) {
+        if (!status) delete next[k]
+        else next[k] = status
+      }
+      return next
+    })
+  }, [])
+
   const openPresetInSimulator = useCallback(
     (preset: PresetBuild, variant: PresetBuildVariant) => {
       setSimulatorDraft({
@@ -323,8 +360,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       bookmarkedIds,
       completedRoadmapIds,
       savedBuilds,
+      masteryMap,
     }),
-    [lang, theme, playerFilter, farmingList, bookmarkedIds, completedRoadmapIds, savedBuilds]
+    [lang, theme, playerFilter, farmingList, bookmarkedIds, completedRoadmapIds, savedBuilds, masteryMap]
   )
 
   const applyImportedSync = useCallback(
@@ -335,6 +373,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       setBookmarkedIds(merged.bookmarkedIds)
       setCompletedRoadmapIds(merged.completedRoadmapIds)
       setSavedBuilds(merged.savedBuilds)
+      setMasteryMap(merged.masteryMap ?? {})
       if (mode === 'overwrite') {
         setLang(merged.lang)
         setThemeState(merged.theme)
@@ -372,6 +411,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         setBuildsMode,
         toolsSubTab,
         setToolsSubTab,
+        myTennoSubTab,
+        setMyTennoSubTab,
         focusedId,
         setFocusedId,
         playerFilter,
@@ -388,6 +429,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         savedBuilds,
         saveCustomBuild,
         deleteSavedBuild,
+        masteryMap,
+        setMasteryStatus,
+        bulkSetMasteryStatus,
         simulatorDraft,
         setSimulatorDraft,
         openPresetInSimulator,

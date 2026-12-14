@@ -2,6 +2,8 @@ import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from
 import type {
   FarmingTodoItem,
   Language,
+  MasteryMap,
+  MasteryStatus,
   PlayerStateFilter,
   SavedBuild,
   ThemeMode,
@@ -16,15 +18,38 @@ export interface UserSyncState {
   bookmarkedIds: string[]
   completedRoadmapIds: string[]
   savedBuilds: SavedBuild[]
+  masteryMap?: MasteryMap
 }
 
 export const QR_SAFE_CHAR_LIMIT = 1800
+
+function encodeMasteryCompact(map?: MasteryMap): Record<string, 'm' | 'o' | 'w'> | undefined {
+  if (!map) return undefined
+  const out: Record<string, 'm' | 'o' | 'w'> = {}
+  for (const [k, v] of Object.entries(map)) {
+    if (v === 'mastered') out[k] = 'm'
+    else if (v === 'owned') out[k] = 'o'
+    else if (v === 'wish') out[k] = 'w'
+  }
+  return Object.keys(out).length > 0 ? out : undefined
+}
+
+function decodeMasteryCompact(raw?: Record<string, string>): MasteryMap | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const out: MasteryMap = {}
+  for (const [k, v] of Object.entries(raw)) {
+    if (v === 'm' || v === 'mastered') out[k] = 'mastered'
+    else if (v === 'o' || v === 'owned') out[k] = 'owned'
+    else if (v === 'w' || v === 'wish') out[k] = 'wish'
+  }
+  return Object.keys(out).length > 0 ? out : undefined
+}
 
 export function encodeSyncPayload(
   state: UserSyncState,
   includeBuilds = true
 ): { code: string; trimmedBuilds: boolean } {
-  const buildPayload = (withBuilds: boolean): string =>
+  const buildPayload = (withBuilds: boolean, withMastery: boolean): string =>
     compressToEncodedURIComponent(
       JSON.stringify({
         v: 1,
@@ -35,14 +60,19 @@ export function encodeSyncPayload(
         bm: state.bookmarkedIds,
         rm: state.completedRoadmapIds,
         sb: withBuilds ? state.savedBuilds : [],
+        mm: withMastery ? encodeMasteryCompact(state.masteryMap) : undefined,
       })
     )
 
-  const fullCode = buildPayload(includeBuilds)
+  const fullCode = buildPayload(includeBuilds, true)
   if (!includeBuilds || fullCode.length <= QR_SAFE_CHAR_LIMIT) {
     return { code: fullCode, trimmedBuilds: false }
   }
-  return { code: buildPayload(false), trimmedBuilds: true }
+  const withoutBuilds = buildPayload(false, true)
+  if (withoutBuilds.length <= QR_SAFE_CHAR_LIMIT) {
+    return { code: withoutBuilds, trimmedBuilds: true }
+  }
+  return { code: buildPayload(false, false), trimmedBuilds: true }
 }
 
 export function decodeSyncPayload(raw: string): UserSyncState | null {
@@ -71,6 +101,7 @@ export function decodeSyncPayload(raw: string): UserSyncState | null {
       bm?: string[]
       rm?: string[]
       sb?: SavedBuild[]
+      mm?: Record<string, string>
     }
     if (d.v !== 1) return null
 
@@ -83,6 +114,7 @@ export function decodeSyncPayload(raw: string): UserSyncState | null {
       bookmarkedIds: Array.isArray(d.bm) ? d.bm : [],
       completedRoadmapIds: Array.isArray(d.rm) ? d.rm : [],
       savedBuilds: Array.isArray(d.sb) ? d.sb : [],
+      masteryMap: decodeMasteryCompact(d.mm),
     }
   } catch {
     return null
@@ -123,6 +155,15 @@ export function mergeUserData(
     }
   }
 
+  const statusRank: Record<MasteryStatus, number> = { wish: 1, owned: 2, mastered: 3 }
+  const mergedMastery: MasteryMap = { ...(current.masteryMap ?? {}) }
+  for (const [key, incStatus] of Object.entries(incoming.masteryMap ?? {})) {
+    const curStatus = mergedMastery[key]
+    if (!curStatus || statusRank[incStatus] > statusRank[curStatus]) {
+      mergedMastery[key] = incStatus
+    }
+  }
+
   return {
     v: 1,
     lang: current.lang,
@@ -134,5 +175,6 @@ export function mergeUserData(
       new Set([...current.completedRoadmapIds, ...incoming.completedRoadmapIds])
     ),
     savedBuilds: Array.from(buildMap.values()),
+    masteryMap: Object.keys(mergedMastery).length > 0 ? mergedMastery : undefined,
   }
 }

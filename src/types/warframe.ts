@@ -4,6 +4,10 @@ export type MainTab = 'hub' | 'guides' | 'builds' | 'tools' | 'my-tenno'
 export type GuidesSubTab = 'resources' | 'bosses' | 'relics'
 export type BuildsSubMode = 'curated' | 'simulator'
 export type ToolsSubTab = 'elements' | 'worldstate' | 'weekly'
+export type MyTennoSubTab = 'overview' | 'mastery'
+export type MasteryStatus = 'mastered' | 'owned' | 'wish'
+export type MasteryMap = Record<string, MasteryStatus>
+export type CombatTargetId = 'dummy' | 'sp_grineer' | 'sp_corpus' | 'scaldra_1999'
 
 export type Polarity =
   | 'madurai'

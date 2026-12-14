@@ -9,12 +9,16 @@ import { PRESET_BUILDS } from '../../data/curated/presetBuilds'
 import { getCurrentWeeklyCycleKey } from '../../data/curated/weekly1999'
 import type { CatalogMod, CatalogWarframe, CatalogWeapon, MarketSnapshot } from '../../types/warframe'
 import { searchHub } from '../search'
+import { parseCommunityBuildText } from '../buildImporter'
+import { calculateMasterySummary, getMasteryKey, xpForMasteryRank } from '../mastery'
 import { calcRelicRunOdds } from '../relicMath'
 import { decodeBuildFromParam, encodeBuildToParam } from '../shareCodec'
 import {
   calculateCapacity,
+  calculateTargetDps,
   calculateWarframeStats,
   calculateWeaponStats,
+  getCritTierMeta,
   getModConflict,
 } from '../simulator'
 import { decodeSyncPayload, encodeSyncPayload, mergeUserData, type UserSyncState } from '../syncCodec'
@@ -31,6 +35,7 @@ describe('Curated & Generated Data Integrity', () => {
   })
 
   it('resolves every itemId and modId referenced in PRESET_BUILDS', () => {
+    expect(PRESET_BUILDS.length).toBeGreaterThanOrEqual(28)
     const wfIds = new Set(warframes.map((w) => w.id))
     const wpIds = new Set(weapons.map((w) => w.id))
     const modIds = new Set(mods.map((m) => m.id))
@@ -233,6 +238,72 @@ describe('Build Simulator Engine', () => {
     expect(withDevouring.burstDps).toBeGreaterThan(noAttr.burstDps * 7)
     expect(withDevouring.incarnonNotes.length).toBeGreaterThan(0)
   })
+
+  it('computes Crit Tier colors and Target Combat DPS with armor strip & Viral multipliers', () => {
+    expect(getCritTierMeta(0.85).tier).toBe(1)
+    expect(getCritTierMeta(1.4).tier).toBe(2)
+    expect(getCritTierMeta(2.3).tier).toBe(3)
+    expect(getCritTierMeta(3.5).tier).toBe(4)
+
+    const burston = weapons.find((w) => w.id === 'burston-prime')!
+    const malignant = mods.find((m) => m.id === 'malignant-force')!
+    const rime = mods.find((m) => m.id === 'rime-rounds')!
+    const hellfire = mods.find((m) => m.id === 'hellfire')!
+    const stats = calculateWeaponStats(burston, [malignant, rime, hellfire])
+
+    const dummy = calculateTargetDps(stats, 'dummy', { maxStacks: true, fullArmorStrip: false })
+    const grineerPartial = calculateTargetDps(stats, 'sp_grineer', { maxStacks: true, fullArmorStrip: false })
+    const grineerFullStrip = calculateTargetDps(stats, 'sp_grineer', { maxStacks: true, fullArmorStrip: true })
+
+    expect(dummy.effectiveBurstDps).toBe(stats.burstDps)
+    expect(grineerPartial.armorDrPercent).toBeGreaterThan(50)
+    expect(grineerFullStrip.armorDrPercent).toBe(0)
+    expect(grineerFullStrip.effectiveBurstDps).toBeGreaterThan(stats.burstDps * 4)
+    expect(grineerFullStrip.effectiveBurstDps).toBeGreaterThan(grineerPartial.effectiveBurstDps * 3)
+  })
+})
+
+describe('Mastery & Community Build Importer', () => {
+  it('computes Mastery XP, MR & LR thresholds accurately', () => {
+    expect(xpForMasteryRank(1)).toBe(2500)
+    expect(xpForMasteryRank(30)).toBe(2_250_000)
+    expect(xpForMasteryRank(31)).toBe(2_397_500)
+
+    const summary = calculateMasterySummary(warframes, weapons, {
+      [getMasteryKey('warframe', 'revenant-prime')]: 'mastered',
+      [getMasteryKey('weapon', 'torid')]: 'mastered',
+      [getMasteryKey('weapon', 'laetum')]: 'owned',
+    })
+    expect(summary.totalXp).toBe(9000)
+    expect(summary.masteredCount).toBe(2)
+    expect(summary.ownedCount).toBe(1)
+    expect(summary.estimatedRank).toBe(1)
+    expect(summary.rankLabelEn).toBe('MR 1')
+  })
+
+  it('parses Overframe URL + EN mod list and ZH mod list cleanly', () => {
+    const enParsed = parseCommunityBuildText(
+      'https://overframe.gg/build/466702/torid/torid-incarnon/\nGalvanized Chamber\nCritical Delay\nVital Sense\nRime Rounds\nPrimary Merciless',
+      { warframes, weapons, mods, arcanes: CATALOG_ARCANES }
+    )
+    expect(enParsed.detectedFromUrl).toBe(true)
+    expect(enParsed.itemKind).toBe('weapon')
+    expect(enParsed.itemId).toBe('torid')
+    expect(enParsed.slotModIds).toContain('galvanized-chamber')
+    expect(enParsed.slotModIds).toContain('critical-delay')
+    expect(enParsed.arcaneIds).toContain('primary-merciless')
+
+    const zhParsed = parseCommunityBuildText(
+      'Revenant Prime\n成長之力\n盲怒\n持久力 Prime\n翻滾防護',
+      { warframes, weapons, mods, arcanes: CATALOG_ARCANES }
+    )
+    expect(zhParsed.itemKind).toBe('warframe')
+    expect(zhParsed.itemId).toBe('revenant-prime')
+    expect(zhParsed.auraOrStanceId).toBe('growing-power')
+    expect(zhParsed.slotModIds).toContain('blind-rage')
+    expect(zhParsed.slotModIds).toContain('primed-continuity')
+    expect(zhParsed.slotModIds).toContain('rolling-guard')
+  })
 })
 
 describe('Weekly 1999 Reset Cycle', () => {
@@ -310,10 +381,15 @@ describe('Share & Sync Codecs', () => {
       bookmarkedIds: ['eidolon-trio'],
       completedRoadmapIds: ['rm-rhino-xoris'],
       savedBuilds: [],
+      masteryMap: {
+        'warframe:revenant-prime': 'owned',
+        'weapon:torid': 'wish',
+      },
     }
     const { code } = encodeSyncPayload(current)
     const parsed = decodeSyncPayload(code)
     expect(parsed).not.toBeNull()
+    expect(parsed?.masteryMap?.['warframe:revenant-prime']).toBe('owned')
 
     const incoming: UserSyncState = {
       ...current,
@@ -322,10 +398,17 @@ describe('Share & Sync Codecs', () => {
         { id: 'argon-crystal', nameZh: '氬結晶', nameEn: 'Argon Crystal', current: 1, target: 4, done: false },
       ],
       bookmarkedIds: ['profit-taker'],
+      masteryMap: {
+        'warframe:revenant-prime': 'mastered',
+        'weapon:torid': 'wish',
+        'weapon:laetum': 'owned',
+      },
     }
     const merged = mergeUserData(current, incoming, 'merge')
     expect(merged.farmingList).toHaveLength(2)
     expect(merged.farmingList.find((i) => i.id === 'orokin-cell')?.current).toBe(12)
     expect(merged.bookmarkedIds).toEqual(['eidolon-trio', 'profit-taker'])
+    expect(merged.masteryMap?.['warframe:revenant-prime']).toBe('mastered')
+    expect(merged.masteryMap?.['weapon:laetum']).toBe('owned')
   })
 })

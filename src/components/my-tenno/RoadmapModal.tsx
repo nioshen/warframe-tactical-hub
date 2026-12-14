@@ -16,12 +16,12 @@ export function RoadmapModal({ open, onClose }: { open: boolean; onClose: () => 
       icon: Coins,
     },
     {
-      tag: 'Milestone 2 · v2.0',
-      title: lang === 'zh' ? '免帳密公開軍械庫與社群配卡格式互通' : 'Passwordless Mastery Tracker & Build Interop',
+      tag: lang === 'zh' ? 'Milestone 2 · v2.0 (已上線 ✅)' : 'Milestone 2 · v2.0 (Live ✅)',
+      title: lang === 'zh' ? '免帳密精通段位追蹤與社群配卡匯入' : 'Passwordless Mastery Tracker & Build Importer',
       desc:
         lang === 'zh'
-          ? '絕不要求輸入遊戲帳密！支援匯入公開精通裝備進度，並可貼上國外配卡網站（如 Overframe）連結一鍵轉譯為本站雙語對照配卡。'
-          : 'Import Mastery checklist without credentials and convert external community build URLs into bilingual card grids.',
+          ? '已於「我的 → 精通段位追蹤」與「模擬器 → 匯入配卡」上線！可追蹤全圖鑑已水裝備估算 MR/LR，並貼上 Overframe 網址或文字清單一鍵轉成雙語配卡。'
+          : 'Now live in My Tenno -> Mastery Tracker & Simulator -> Import! Track mastered items toward MR/LR and parse Overframe URLs or text mod lists.',
       icon: Link2,
     },
     {
