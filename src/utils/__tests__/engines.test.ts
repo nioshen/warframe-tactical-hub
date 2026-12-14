@@ -12,6 +12,8 @@ import { resolveElementKey } from '../../components/common/WarframeIcons'
 import type { CatalogMod, CatalogWarframe, CatalogWeapon, MarketSnapshot } from '../../types/warframe'
 import { searchHub } from '../search'
 import { parseCommunityBuildText } from '../buildImporter'
+import { estimateBuildMarketCost } from '../marketCost'
+import { calculateValenceFusionPlan, fuseOnce } from '../valenceFusion'
 import {
   calculateMasterySummary,
   classifyAcquisitionSource,
@@ -39,6 +41,8 @@ describe('Curated & Generated Data Integrity', () => {
     expect(warframes.length).toBeGreaterThan(50)
     expect(weapons.length).toBeGreaterThan(300)
     expect(mods.length).toBeGreaterThan(300)
+    expect(warframes.every((w) => Boolean(w.imageName))).toBe(true)
+    expect(weapons.every((w) => Boolean(w.imageName))).toBe(true)
   })
 
   it('resolves every itemId and modId referenced in PRESET_BUILDS', () => {
@@ -102,6 +106,8 @@ describe('Cross-Language Search Engine', () => {
     expect(searchHub('1999').some((r) => r.toolsSubTab === 'weekly')).toBe(true)
     expect(searchHub('六人組').some((r) => r.toolsSubTab === 'weekly')).toBe(true)
     expect(searchHub('萬能裂縫').some((r) => r.toolsSubTab === 'weekly')).toBe(true)
+    expect(searchHub('Valence Fusion').some((r) => r.toolsSubTab === 'elements')).toBe(true)
+    expect(searchHub('屬性融合').some((r) => r.toolsSubTab === 'elements')).toBe(true)
   })
 })
 
@@ -373,6 +379,34 @@ describe('Market Snapshot Integrity', () => {
       expect(ps.avgPlat).toBeGreaterThan(0)
       expect(ps.ducatsPerPlat).toBeGreaterThan(0)
     }
+
+    const est = estimateBuildMarketCost({
+      itemId: 'revenant-prime',
+      modIds: ['blind-rage', 'blind-rage', 'primed-continuity', 'rolling-guard'],
+      arcaneIds: ['molt-augmented'],
+      snapshot: snap,
+    })
+    expect(est.primeSetPlat).toBeGreaterThan(0)
+    expect(est.modsPlat).toBeGreaterThan(0)
+    expect(est.arcanesPlat).toBeGreaterThan(0)
+    expect(est.pricedItems).toHaveLength(5) // deduplicated blind-rage
+    expect(est.totalPlat).toBe(est.primeSetPlat + est.modsPlat + est.arcanesPlat)
+  })
+
+  it('computes 60% Valence Fusion steps and fodder counts accurately', () => {
+    expect(fuseOnce(52.8, 25)).toBe(60)
+    expect(fuseOnce(25, 25)).toBe(27.5)
+
+    const oneShotPlan = calculateValenceFusionPlan(35, [53])
+    expect(oneShotPlan.startingHighest).toBe(53)
+    expect(oneShotPlan.currentResult).toBe(60)
+    expect(oneShotPlan.isMaxed).toBe(true)
+    expect(oneShotPlan.steps).toHaveLength(1)
+    expect(oneShotPlan.extraFodderNeededFor60).toBe(0)
+
+    const worstCase25 = calculateValenceFusionPlan(25, [])
+    expect(worstCase25.isMaxed).toBe(false)
+    expect(worstCase25.extraFodderNeededFor60).toBe(9)
   })
 })
 

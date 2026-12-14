@@ -5,6 +5,7 @@ import { useAppStore } from '../../hooks/useAppStore'
 import { pickText } from '../../i18n/translations'
 import { BilingualTextLine } from '../common/BilingualLabel'
 import { ElementBadge, ElementIcon } from '../common/WarframeIcons'
+import { ValenceFusionCard } from './ValenceFusionCard'
 
 const BASE_ELEMENTS = [
   { id: 'Heat', zh: '火焰 Heat', en: 'Heat', color: 'border-orange-500/50 bg-orange-500/15 text-orange-800 dark:text-orange-300' },
@@ -106,6 +107,9 @@ export function ElementsPanel() {
           ))}
         </div>
       </section>
+
+      {/* Kuva / Tenet / Coda 60% Valence Fusion Calculator */}
+      <ValenceFusionCard />
 
       {/* Post-Jade Shadows Faction Weakness Matrix */}
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-3">

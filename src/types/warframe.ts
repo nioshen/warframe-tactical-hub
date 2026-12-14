@@ -48,6 +48,7 @@ export interface CatalogWarframe {
   polarities: Polarity[]
   masteryReq: number
   isPrime: boolean
+  imageName?: string
 }
 
 export interface CatalogWeapon {
@@ -61,6 +62,7 @@ export interface CatalogWeapon {
   polarities: Polarity[]
   stancePolarity: Polarity | null
   masteryReq: number
+  imageName?: string
   baseDamage: number
   damageBreakdown: Record<string, number | undefined>
   critChance: number

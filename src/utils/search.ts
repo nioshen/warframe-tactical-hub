@@ -197,6 +197,31 @@ export function searchHub(
     }
   }
 
+  const valenceScore = scoreMatch(tokens, [
+    '赤毒 / 信條 / Coda 60% 效價融合計算機',
+    'Valence Fusion 60% Calculator',
+    '融合',
+    '屬性融合',
+    'Coda 融合',
+    '赤毒融合',
+    '信條融合',
+    '60%',
+  ])
+  if (valenceScore > 0) {
+    results.push({
+      id: 'tool:valence-fusion',
+      kind: 'element',
+      titleZh: '赤毒 / 信條 / Coda 60% 效價融合計算機',
+      titleEn: 'Kuva / Tenet / Coda 60% Valence Fusion Calculator',
+      subtitleZh: '工具 · 試算最佳融合順序與還需幾把滿 60%（52.8% 一發滿）',
+      subtitleEn: 'Tools · Optimal fusion order & fodder count to 60%',
+      tab: 'tools',
+      toolsSubTab: 'elements',
+      targetId: 'valence-fusion',
+      score: valenceScore + 8,
+    })
+  }
+
   const weeklyEntries = [
     {
       id: 'weekly-1999-hex',

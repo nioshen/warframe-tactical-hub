@@ -186,6 +186,7 @@ def build_warframes(raw_items: list[dict[str, Any]], tc_map: dict[str, str]) -> 
                 "polarities": polarities,
                 "masteryReq": int(item.get("masteryReq") or 0),
                 "isPrime": bool(item.get("isPrime")),
+                "imageName": str(item.get("imageName") or ""),
             }
         )
     return sorted(result, key=lambda x: x["nameEn"])
@@ -289,6 +290,7 @@ def build_weapons(
                     "polarities": polarities,
                     "stancePolarity": stance_pol,
                     "masteryReq": int(item.get("masteryReq") or 0),
+                    "imageName": str(item.get("imageName") or ""),
                     **stats,
                 }
             )

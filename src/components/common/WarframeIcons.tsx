@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Crosshair, Shield, Swords, Target } from 'lucide-react'
 import type { CatalogMod, Polarity } from '../../types/warframe'
+
+export const WFCD_CDN_BASE = 'https://cdn.jsdelivr.net/gh/WFCD/warframe-items@master/data/img/'
 
 export function PolarityGlyph({
   polarity,
@@ -250,6 +252,41 @@ export function GearCategoryIcon({
     case 'Melee':
       return <Swords className={className} aria-hidden="true" />
   }
+}
+
+export function GearThumbnail({
+  imageName,
+  category,
+  sizeClass = 'h-9 w-9',
+}: {
+  imageName?: string | null
+  category: 'warframe' | 'Primary' | 'Secondary' | 'Melee'
+  sizeClass?: string
+}) {
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    setFailed(false)
+  }, [imageName])
+
+  return (
+    <span
+      className={`${sizeClass} shrink-0 inline-flex items-center justify-center overflow-hidden rounded-lg border border-orokin/40 bg-surface p-0.5 text-orokin-bright`}
+    >
+      {imageName && !failed ? (
+        <img
+          src={`${WFCD_CDN_BASE}${encodeURIComponent(imageName)}`}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(true)}
+          className="h-full w-full object-contain"
+        />
+      ) : (
+        <GearCategoryIcon category={category} className="h-4 w-4" />
+      )}
+    </span>
+  )
 }
 
 export function getModRarityAccentClass(mod: CatalogMod | null | undefined): string {

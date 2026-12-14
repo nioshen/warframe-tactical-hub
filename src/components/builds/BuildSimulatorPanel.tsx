@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   Check,
   ClipboardPaste,
+  Coins,
   Flame,
   Pin,
   PinOff,
@@ -22,6 +23,7 @@ import { CATALOG_ARCANES } from '../../data/curated/arcanes'
 import { getIncarnonProfile } from '../../data/curated/incarnons'
 import { getShardColorMeta } from '../../data/curated/shards'
 import { useAppStore } from '../../hooks/useAppStore'
+import { useMarketPrices } from '../../hooks/useMarketPrices'
 import { UI_STRINGS, pickText } from '../../i18n/translations'
 import type {
   CatalogArcane,
@@ -34,6 +36,7 @@ import type {
   Polarity,
 } from '../../types/warframe'
 import type { ParsedCommunityBuild } from '../../utils/buildImporter'
+import { estimateBuildMarketCost } from '../../utils/marketCost'
 import { encodeBuildToParam } from '../../utils/shareCodec'
 import {
   CYCLABLE_POLARITIES,
@@ -49,7 +52,7 @@ import {
 import { ModalDialog } from '../common/ModalDialog'
 import {
   ElementIcon,
-  GearCategoryIcon,
+  GearThumbnail,
   PolarityGlyph,
   getModRarityAccentClass,
 } from '../common/WarframeIcons'
@@ -59,6 +62,7 @@ import { ArchonShardModal, RivenEditorModal } from './RivenAndShardModals'
 
 export function BuildSimulatorPanel() {
   const { lang, simulatorDraft, setSimulatorDraft, saveCustomBuild } = useAppStore()
+  const { snapshot: marketSnapshot } = useMarketPrices()
 
   const [warframes, setWarframes] = useState<CatalogWarframe[]>([])
   const [weapons, setWeapons] = useState<CatalogWeapon[]>([])
@@ -349,6 +353,17 @@ export function BuildSimulatorPanel() {
     [wpModdedStats, combatTarget, maxStacks, fullArmorStrip]
   )
 
+  const buildMarketCost = useMemo(
+    () =>
+      estimateBuildMarketCost({
+        itemId,
+        modIds: [auraOrStanceId, exilusId, ...slotModIds],
+        arcaneIds,
+        snapshot: marketSnapshot,
+      }),
+    [itemId, auraOrStanceId, exilusId, slotModIds, arcaneIds, marketSnapshot]
+  )
+
   const applyImportedBuild = (parsed: ParsedCommunityBuild) => {
     if (parsed.itemId) {
       setItemKind(parsed.itemKind)
@@ -493,12 +508,11 @@ export function BuildSimulatorPanel() {
             onClick={() => setItemPickerOpen(true)}
             className="inline-flex items-center gap-2.5 rounded-xl border border-orokin/50 bg-surface px-3.5 py-2 text-left hover:border-orokin"
           >
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-orokin/35 bg-card text-orokin-bright">
-              <GearCategoryIcon
-                category={itemKind === 'warframe' ? 'warframe' : selectedWeapon?.category ?? 'Primary'}
-                className="h-4 w-4"
-              />
-            </span>
+            <GearThumbnail
+              imageName={itemKind === 'warframe' ? selectedWarframe?.imageName : selectedWeapon?.imageName}
+              category={itemKind === 'warframe' ? 'warframe' : selectedWeapon?.category ?? 'Primary'}
+              sizeClass="h-9 w-9"
+            />
             <div>
               <div className="text-[11px] font-semibold uppercase text-orokin">
                 {itemKind === 'warframe'
@@ -1289,6 +1303,37 @@ export function BuildSimulatorPanel() {
               </div>
             )}
 
+            {buildMarketCost.totalPlat > 0 && (
+              <div className="rounded-xl border border-orokin/35 bg-surface/70 p-2.5 space-y-1.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-bold text-orokin-bright">
+                    <Coins className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>
+                      {lang === 'zh'
+                        ? `配卡市場參考估價 (~${buildMarketCost.totalPlat}p)`
+                        : `Market Reference Cost (~${buildMarketCost.totalPlat}p)`}
+                    </span>
+                  </span>
+                  <span className="text-[10px] text-ink-muted">
+                    {lang === 'zh' ? '(未升滿單張均價)' : '(Unranked snapshot)'}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {buildMarketCost.pricedItems.map((pi) => (
+                    <a
+                      key={`${pi.kind}-${pi.id}`}
+                      href={`https://warframe.market/items/${pi.slug}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] text-ink hover:border-orokin"
+                    >
+                      {pi.id} ~{pi.avgPlat}p
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Save & Share Actions */}
             <div className="flex flex-wrap gap-2 pt-2">
               <button
@@ -1364,17 +1409,24 @@ export function BuildSimulatorPanel() {
                 onClick={() =>
                   selectNewItem(itemPickerFilter === 'warframe' ? 'warframe' : 'weapon', it.id)
                 }
-                className="flex items-center justify-between rounded-xl border border-border bg-card px-3 py-2.5 text-left hover:border-orokin hover:bg-card-hover"
+                className="flex items-center justify-between gap-2.5 rounded-xl border border-border bg-card px-3 py-2 text-left hover:border-orokin hover:bg-card-hover"
               >
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-bold text-ink">
-                    {lang === 'zh' ? it.nameZh : it.nameEn}
-                  </div>
-                  {it.nameZh !== it.nameEn && (
-                    <div className="truncate text-xs text-ink-muted">
-                      {lang === 'zh' ? it.nameEn : it.nameZh}
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <GearThumbnail
+                    imageName={it.imageName}
+                    category={'health' in it ? 'warframe' : it.category}
+                    sizeClass="h-8 w-8"
+                  />
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-bold text-ink">
+                      {lang === 'zh' ? it.nameZh : it.nameEn}
                     </div>
-                  )}
+                    {it.nameZh !== it.nameEn && (
+                      <div className="truncate text-xs text-ink-muted">
+                        {lang === 'zh' ? it.nameEn : it.nameZh}
+                      </div>
+                    )}
+                  </div>
                 </div>
                 <span className="shrink-0 font-mono text-[11px] text-orokin">
                   {'health' in it ? `HP ${it.health}` : `DMG ${it.baseDamage}`}

@@ -10,7 +10,7 @@ import {
   getItemMasteryXp,
   getMasteryKey,
 } from '../../utils/mastery'
-import { GearCategoryIcon } from '../common/WarframeIcons'
+import { GearThumbnail } from '../common/WarframeIcons'
 
 interface MasteryItemRow {
   key: string
@@ -23,6 +23,7 @@ interface MasteryItemRow {
   masteryReq: number
   xp: number
   maxRank: 30 | 40
+  imageName?: string
   source: AcquisitionSource
 }
 
@@ -77,6 +78,7 @@ export function MasteryTrackerPanel() {
       masteryReq: w.masteryReq,
       xp: getItemMasteryXp('warframe'),
       maxRank: 30,
+      imageName: w.imageName,
       source: classifyAcquisitionSource({
         id: w.id,
         nameEn: w.nameEn,
@@ -95,6 +97,7 @@ export function MasteryTrackerPanel() {
       masteryReq: w.masteryReq,
       xp: getItemMasteryXp('weapon', w.maxRank),
       maxRank: w.maxRank,
+      imageName: w.imageName,
       source: classifyAcquisitionSource({
         id: w.id,
         nameEn: w.nameEn,
@@ -350,12 +353,14 @@ export function MasteryTrackerPanel() {
                       : 'border-border bg-card'
               }`}
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 space-y-0.5">
+              <div className="flex items-start justify-between gap-2.5">
+                <GearThumbnail
+                  imageName={row.imageName}
+                  category={row.subKind}
+                  sizeClass="h-10 w-10"
+                />
+                <div className="min-w-0 flex-1 space-y-0.5">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-orokin-bright">
-                      <GearCategoryIcon category={row.subKind} className="h-3.5 w-3.5" />
-                    </span>
                     <span className="truncate text-sm font-bold text-ink">
                       {lang === 'zh' ? row.nameZh : row.nameEn}
                     </span>
