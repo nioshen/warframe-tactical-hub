@@ -25,12 +25,12 @@ export function RoadmapModal({ open, onClose }: { open: boolean; onClose: () => 
       icon: Link2,
     },
     {
-      tag: 'Milestone 3 · v2.5',
+      tag: lang === 'zh' ? 'Milestone 3 · v2.5 (已上線 ✅)' : 'Milestone 3 · v2.5 (Live ✅)',
       title: lang === 'zh' ? '手機拍照 / 截圖 OCR 視覺辨識匯入（全平台通用）' : 'Mobile Camera / Screenshot OCR Import',
       desc:
         lang === 'zh'
-          ? 'PC 與 PS5 / Xbox / Switch 玩家皆可用手機拍下軍械庫配卡或倉庫材料數量，由瀏覽器端 OCR 自動辨識填入模擬器或更新待農清單。'
-          : 'Snap a photo of your TV/monitor Arsenal screen or Foundry inventory on any platform to auto-populate simulator or todo counts.',
+          ? '已於「模擬器 → 匯入配卡 → OCR」與「我的 → 截圖盤點 (OCR)」上線！純瀏覽器端處理截圖／拍照，自動辨識軍械庫配卡與倉庫材料數量（嚴守離線隱私，不經伺服器）。'
+          : 'Now live in Simulator -> Import (OCR) & My Tenno -> Scan OCR! Runs 100% locally in your browser to scan Arsenal builds and Foundry resource counts.',
       icon: Camera,
     },
     {

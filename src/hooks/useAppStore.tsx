@@ -77,6 +77,7 @@ interface AppStoreContextValue {
   setPlayerFilter: (next: PlayerStateFilter) => void
   farmingList: FarmingTodoItem[]
   addResourceToFarm: (res: ResourceGuide) => void
+  upsertFarmCounts: (entries: { resource: ResourceGuide; count: number; mode: 'set' | 'add' }[]) => void
   updateFarmCount: (id: string, delta: number) => void
   toggleFarmDone: (id: string) => void
   removeFarmItem: (id: string) => void
@@ -249,6 +250,40 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       ]
     })
   }, [])
+
+  const upsertFarmCounts = useCallback(
+    (entries: { resource: ResourceGuide; count: number; mode: 'set' | 'add' }[]) => {
+      if (entries.length === 0) return
+      setFarmingList((prev) => {
+        const next = [...prev]
+        for (const entry of entries) {
+          const safeCount = Math.max(0, Math.round(entry.count))
+          const existingIdx = next.findIndex((i) => i.id === entry.resource.id)
+          if (existingIdx >= 0) {
+            const existing = next[existingIdx]
+            const updatedVal =
+              entry.mode === 'set' ? safeCount : Math.max(0, existing.current + safeCount)
+            next[existingIdx] = {
+              ...existing,
+              current: updatedVal,
+              done: updatedVal >= existing.target,
+            }
+          } else {
+            next.push({
+              id: entry.resource.id,
+              nameZh: entry.resource.name.zh,
+              nameEn: entry.resource.name.en,
+              current: safeCount,
+              target: entry.resource.defaultTarget,
+              done: safeCount >= entry.resource.defaultTarget,
+            })
+          }
+        }
+        return next
+      })
+    },
+    []
+  )
 
   const updateFarmCount = useCallback((id: string, delta: number) => {
     setFarmingList((prev) =>
@@ -423,6 +458,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         setPlayerFilter,
         farmingList,
         addResourceToFarm,
+        upsertFarmCounts,
         updateFarmCount,
         toggleFarmDone,
         removeFarmItem,

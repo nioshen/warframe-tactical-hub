@@ -7,11 +7,13 @@ import { CATALOG_ARCANES } from '../../data/curated/arcanes'
 import { DUVIRI_INCARNON_WEEKS, getDuviriCircuitRotation } from '../../data/curated/duviriCircuit'
 import { INCARNON_PROFILES } from '../../data/curated/incarnons'
 import { PRESET_BUILDS } from '../../data/curated/presetBuilds'
+import { RESOURCE_GUIDES } from '../../data/curated/resources'
 import { getCurrentWeeklyCycleKey } from '../../data/curated/weekly1999'
 import { resolveElementKey } from '../../components/common/WarframeIcons'
 import type { CatalogMod, CatalogWarframe, CatalogWeapon, MarketSnapshot } from '../../types/warframe'
 import { searchHub } from '../search'
 import { parseCommunityBuildText } from '../buildImporter'
+import { parseResourceInventoryText } from '../resourceOcrParser'
 import { estimateBuildMarketCost } from '../marketCost'
 import { calculateValenceFusionPlan, fuseOnce } from '../valenceFusion'
 import {
@@ -337,6 +339,41 @@ describe('Mastery & Community Build Importer', () => {
     expect(zhParsed.slotModIds).toContain('blind-rage')
     expect(zhParsed.slotModIds).toContain('primed-continuity')
     expect(zhParsed.slotModIds).toContain('rolling-guard')
+  })
+
+  it('recovers OCR typos & noisy lines for Arsenal builds and Foundry inventory', () => {
+    const ocrBuild = parseCommunityBuildText(
+      'T0R1D\nGa1vanized Charnber\n14 Galvanized Aptitude R10\nV Critica1 De1ay 9\nVita1 Sense\nPrirnary Merci1ess',
+      { warframes, weapons, mods, arcanes: CATALOG_ARCANES }
+    )
+    expect(ocrBuild.itemId).toBe('torid')
+    expect(ocrBuild.slotModIds).toContain('galvanized-chamber')
+    expect(ocrBuild.slotModIds).toContain('galvanized-aptitude')
+    expect(ocrBuild.slotModIds).toContain('critical-delay')
+    expect(ocrBuild.slotModIds).toContain('vital-sense')
+    expect(ocrBuild.arcaneIds).toContain('primary-merciless')
+
+    const parsedResources = parseResourceInventoryText(
+      [
+        'Orokin Cell   14',
+        '氬結晶 x3',
+        'Endo 12,500',
+        '0rokin Ce11 99', // duplicate ID should stay 14 from first hit
+        'Tellurium',
+        '8',
+      ].join('\n'),
+      RESOURCE_GUIDES
+    )
+    const byId = new Map(parsedResources.map((r) => [r.resource.id, r.detectedCount]))
+    expect(byId.get('orokin-cell')).toBe(14)
+    expect(byId.get('argon-crystal')).toBe(3)
+    expect(byId.get('endo')).toBe(12500)
+    expect(byId.get('tellurium')).toBe(8)
+
+    const kSuffix = parseResourceInventoryText('Endo 12.5k\n0rokin Ce11 6', RESOURCE_GUIDES)
+    const kById = new Map(kSuffix.map((r) => [r.resource.id, r.detectedCount]))
+    expect(kById.get('endo')).toBe(12500)
+    expect(kById.get('orokin-cell')).toBe(6)
   })
 })
 
