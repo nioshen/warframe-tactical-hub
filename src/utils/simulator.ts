@@ -198,6 +198,74 @@ export function calculateCapacity(params: {
   }
 }
 
+export function inferModMaxRank(mod: CatalogMod): number {
+  if (mod.maxDrain >= 12) return 10
+  if (mod.maxDrain >= 8) return 5
+  return 3
+}
+
+export function applyModRank(mod: CatalogMod, rank?: number): CatalogMod {
+  const maxRank = inferModMaxRank(mod)
+  if (rank === undefined || rank >= maxRank) return mod
+  const r = Math.max(0, Math.min(maxRank, Math.round(rank)))
+  const scale = (r + 1) / (maxRank + 1)
+  const scaledEffects: Record<string, number | undefined> = {}
+  for (const [k, v] of Object.entries(mod.effects)) {
+    if (typeof v === 'number') {
+      scaledEffects[k] = Math.round(v * scale * 10000) / 10000
+    }
+  }
+  return {
+    ...mod,
+    maxDrain: Math.max(2, mod.maxDrain - (maxRank - r)),
+    effects: scaledEffects,
+  }
+}
+
+export interface AutoFormaSuggestion {
+  extraFormaNeeded: number
+  recommendedPolarities: (Polarity | null)[]
+  projectedRemaining: number
+  canFit: boolean
+}
+
+export function suggestMinimumForma(params: Parameters<typeof calculateCapacity>[0]): AutoFormaSuggestion {
+  const polarities = [...params.slotPolarities]
+  let current = calculateCapacity({ ...params, slotPolarities: polarities })
+  let extraFormaNeeded = 0
+
+  while (current.isOverCapacity) {
+    let bestIdx = -1
+    let bestSaving = 0
+
+    for (let idx = 0; idx < params.slotMods.length; idx++) {
+      const mod = params.slotMods[idx]
+      if (!mod || !mod.polarity || mod.polarity === 'universal' || mod.polarity === 'aura') continue
+      const slotPol = polarities[idx] ?? null
+      if (slotPol === mod.polarity || slotPol === 'universal') continue
+      const curDrain = calculateNormalSlotDrain(mod, slotPol)
+      const matchedDrain = calculateNormalSlotDrain(mod, mod.polarity)
+      const saving = curDrain - matchedDrain
+      if (saving > bestSaving) {
+        bestSaving = saving
+        bestIdx = idx
+      }
+    }
+
+    if (bestIdx < 0 || bestSaving <= 0) break
+    polarities[bestIdx] = params.slotMods[bestIdx]!.polarity
+    extraFormaNeeded += 1
+    current = calculateCapacity({ ...params, slotPolarities: polarities })
+  }
+
+  return {
+    extraFormaNeeded,
+    recommendedPolarities: polarities,
+    projectedRemaining: current.remainingCapacity,
+    canFit: !current.isOverCapacity,
+  }
+}
+
 export interface ModdedWarframeStats {
   health: number
   shield: number
@@ -237,8 +305,8 @@ export const GALVANIZED_STACK_BONUSES: Record<string, Record<string, number>> = 
   'condition-overload': { baseDamage: 1.60 },
 }
 
-const PRIMARY_ELEMENTS = ['heat', 'cold', 'electricity', 'toxin'] as const
-type PrimaryElement = (typeof PRIMARY_ELEMENTS)[number]
+export const PRIMARY_ELEMENTS = ['heat', 'cold', 'electricity', 'toxin'] as const
+export type PrimaryElement = (typeof PRIMARY_ELEMENTS)[number]
 
 const ELEMENT_PAIR_MAP: Record<string, { id: string; zh: string; en: string }> = {
   'cold+heat': { id: 'blast', zh: '爆炸 Blast', en: 'Blast' },
@@ -269,6 +337,43 @@ const ELEMENT_LABELS: Record<string, { zh: string; en: string }> = {
 function combinePairKey(a: PrimaryElement, b: PrimaryElement): { id: string; zh: string; en: string } {
   const key = [a, b].sort().join('+')
   return ELEMENT_PAIR_MAP[key]
+}
+
+export function getModPrimaryElements(mod: CatalogMod | null): PrimaryElement[] {
+  if (!mod) return []
+  return PRIMARY_ELEMENTS.filter((el) => {
+    const val = mod.effects[el]
+    return typeof val === 'number' && val > 0
+  })
+}
+
+export function simulateElementOrder(
+  slotElements: PrimaryElement[],
+  innateElement?: PrimaryElement | null
+): CombinedElementEntry[] {
+  const sequence: PrimaryElement[] = innateElement ? [...slotElements, innateElement] : [...slotElements]
+  const orderedSingles: PrimaryElement[] = []
+  for (const el of sequence) {
+    if (!orderedSingles.includes(el)) {
+      orderedSingles.push(el)
+    }
+  }
+
+  const out: CombinedElementEntry[] = []
+  let i = 0
+  while (i < orderedSingles.length) {
+    if (i + 1 < orderedSingles.length) {
+      const pair = combinePairKey(orderedSingles[i], orderedSingles[i + 1])
+      out.push({ id: pair.id, zh: pair.zh, en: pair.en, amount: 100, isCombined: true })
+      i += 2
+    } else {
+      const single = orderedSingles[i]
+      const label = ELEMENT_LABELS[single]
+      out.push({ id: single, zh: label.zh, en: label.en, amount: 100, isCombined: false })
+      i += 1
+    }
+  }
+  return out
 }
 
 export function calculateWarframeStats(

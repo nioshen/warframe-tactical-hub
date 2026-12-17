@@ -5,6 +5,7 @@ import {
   Camera,
   CheckCircle2,
   Circle,
+  Clock,
   Cpu,
   ExternalLink,
   ListChecks,
@@ -21,6 +22,7 @@ import { PROGRESSION_ROADMAP } from '../../data/curated/roadmap'
 import { useAppStore } from '../../hooks/useAppStore'
 import { pickText } from '../../i18n/translations'
 import { encodeBuildToParam } from '../../utils/shareCodec'
+import { getArgonDecayCountdown } from '../../utils/timeHelpers'
 import { MasteryTrackerPanel } from './MasteryTrackerPanel'
 import { ResourceOcrModal } from './ResourceOcrModal'
 import { RoadmapModal } from './RoadmapModal'
@@ -43,6 +45,7 @@ export function MyTennoView() {
     setActiveTab,
     setGuidesSubTab,
     setBuildsMode,
+    setToolsSubTab,
     setFocusedId,
     myTennoSubTab,
     setMyTennoSubTab,
@@ -55,6 +58,59 @@ export function MyTennoView() {
   const [roadmapOpen, setRoadmapOpen] = useState(false)
   const [resourceOcrOpen, setResourceOcrOpen] = useState(false)
   const [copiedBuildId, setCopiedBuildId] = useState<string | null>(null)
+
+  const getMilestoneShortcut = (id: string): { labelZh: string; labelEn: string; go: () => void } | null => {
+    if (id === 'rm-rhino-xoris') {
+      return {
+        labelZh: '看電池農法',
+        labelEn: 'Orokin Cell',
+        go: () => { setActiveTab('guides'); setGuidesSubTab('resources'); setFocusedId('orokin-cell') },
+      }
+    }
+    if (id === 'rm-corrupted-mods') {
+      return {
+        labelZh: '查元素搭配',
+        labelEn: 'Elements',
+        go: () => { setActiveTab('tools'); setToolsSubTab('elements') },
+      }
+    }
+    if (id === 'rm-unlock-arb') {
+      return {
+        labelZh: '查生息/Endo',
+        labelEn: 'Endo / Vitus',
+        go: () => { setActiveTab('guides'); setGuidesSubTab('resources'); setFocusedId('endo') },
+      }
+    }
+    if (id === 'rm-unlock-sp') {
+      return {
+        labelZh: '鋼韌精華農法',
+        labelEn: 'Steel Essence',
+        go: () => { setActiveTab('guides'); setGuidesSubTab('resources'); setFocusedId('steel-essence') },
+      }
+    }
+    if (id === 'rm-incarnon-circuit') {
+      return {
+        labelZh: '本週靈化輪替',
+        labelEn: 'Circuit Rotation',
+        go: () => { setActiveTab('tools'); setToolsSubTab('weekly') },
+      }
+    }
+    if (id === 'rm-archon-shards') {
+      return {
+        labelZh: '執政官攻略卡',
+        labelEn: 'Archon Guide',
+        go: () => { setActiveTab('guides'); setGuidesSubTab('bosses'); setFocusedId('archon-hunt') },
+      }
+    }
+    if (id === 'rm-1999-hex') {
+      return {
+        labelZh: '1999 週常與配卡',
+        labelEn: '1999 & Weekly',
+        go: () => { setActiveTab('tools'); setToolsSubTab('weekly') },
+      }
+    }
+    return null
+  }
 
   const totalMilestones = PROGRESSION_ROADMAP.reduce((acc, s) => acc + s.items.length, 0)
   const completedCount = completedRoadmapIds.length
@@ -263,6 +319,22 @@ export function MyTennoView() {
                     />
                   </div>
 
+                  {item.id === 'argon-crystal' && !item.done && (() => {
+                    const argon = getArgonDecayCountdown()
+                    return (
+                      <div
+                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
+                          argon.isUrgent
+                            ? 'border-danger/50 bg-danger/10 text-danger'
+                            : 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300'
+                        }`}
+                      >
+                        <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span>{lang === 'zh' ? argon.textZh : argon.textEn}</span>
+                      </div>
+                    )
+                  })()}
+
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="font-mono text-ink-muted">
                       {item.current.toLocaleString()} / {item.target.toLocaleString()} ({pct}%)
@@ -428,28 +500,44 @@ export function MyTennoView() {
               <div className="space-y-2">
                 {stage.items.map((ms) => {
                   const checked = completedRoadmapIds.includes(ms.id)
+                  const shortcut = getMilestoneShortcut(ms.id)
                   return (
-                    <button
+                    <div
                       key={ms.id}
-                      type="button"
-                      onClick={() => toggleRoadmapItem(ms.id)}
-                      className={`flex w-full items-start gap-2.5 rounded-xl border p-2.5 text-left transition-colors ${
+                      className={`flex items-start justify-between gap-2.5 rounded-xl border p-2.5 transition-colors ${
                         checked ? 'border-success/50 bg-success/5' : 'border-border/60 bg-card hover:border-orokin'
                       }`}
                     >
-                      {checked ? (
-                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
-                      ) : (
-                        <Circle className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
-                      )}
-                      <div className="min-w-0 text-xs space-y-0.5">
-                        <div className={`font-bold ${checked ? 'line-through text-ink-muted' : 'text-ink'}`}>
-                          {pickText(ms.title, lang)}
+                      <button
+                        type="button"
+                        onClick={() => toggleRoadmapItem(ms.id)}
+                        className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
+                      >
+                        {checked ? (
+                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+                        ) : (
+                          <Circle className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
+                        )}
+                        <div className="min-w-0 text-xs space-y-0.5">
+                          <div className={`font-bold ${checked ? 'line-through text-ink-muted' : 'text-ink'}`}>
+                            {pickText(ms.title, lang)}
+                          </div>
+                          <div className="text-void">{pickText(ms.unlocks, lang)}</div>
+                          <div className="text-ink-muted">{pickText(ms.tip, lang)}</div>
                         </div>
-                        <div className="text-void">{pickText(ms.unlocks, lang)}</div>
-                        <div className="text-ink-muted">{pickText(ms.tip, lang)}</div>
-                      </div>
-                    </button>
+                      </button>
+
+                      {shortcut && (
+                        <button
+                          type="button"
+                          onClick={shortcut.go}
+                          className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1 text-[11px] font-semibold text-void hover:border-orokin"
+                        >
+                          <span>{lang === 'zh' ? shortcut.labelZh : shortcut.labelEn}</span>
+                          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
                   )
                 })}
               </div>

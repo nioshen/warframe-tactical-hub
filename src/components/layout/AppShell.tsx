@@ -13,6 +13,7 @@ import {
 import { useAppStore } from '../../hooks/useAppStore'
 import { UI_STRINGS, pickText } from '../../i18n/translations'
 import type { MainTab } from '../../types/warframe'
+import { ToastBanner } from '../common/ToastBanner'
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { lang, setLang, theme, toggleTheme, activeTab, setActiveTab, setSearchOpen, farmingList } =
@@ -62,6 +63,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={active ? 'page' : undefined}
                   onClick={() => setActiveTab(item.id)}
                   className={`relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 lg:px-3 py-1.5 text-xs lg:text-sm font-medium transition-colors ${
                     active
@@ -131,6 +133,18 @@ export function AppShell({ children }: { children: ReactNode }) {
         {children}
       </main>
 
+      {/* Mobile One-Handed Quick Search FAB */}
+      <button
+        type="button"
+        onClick={() => setSearchOpen(true)}
+        aria-label={lang === 'zh' ? '單手快搜攻略' : 'Quick Search'}
+        className="md:hidden fixed right-3.5 bottom-[4.75rem] z-30 flex h-12 w-12 items-center justify-center rounded-full border border-orokin-bright/50 bg-orokin text-on-orokin shadow-lg active:scale-95 transition-transform"
+      >
+        <Search className="h-5 w-5" aria-hidden="true" />
+      </button>
+
+      <ToastBanner />
+
       {/* Mobile Fixed Bottom Thumb Bar */}
       <nav
         aria-label="Mobile Navigation"
@@ -144,6 +158,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <button
                 key={item.id}
                 type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => setActiveTab(item.id)}
                 className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium transition-colors ${
                   active ? 'text-orokin-bright' : 'text-ink-muted'

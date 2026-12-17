@@ -102,9 +102,9 @@ export function ModalDialog({
     >
       <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-5">
         <div className="min-w-0">
-          <h1 id={titleId} className="text-base font-bold text-ink sm:text-lg">
+          <h2 id={titleId} className="text-base font-bold text-ink sm:text-lg">
             {title}
-          </h1>
+          </h2>
           {subtitle && <p className="mt-0.5 text-xs text-ink-muted">{subtitle}</p>}
         </div>
         <button

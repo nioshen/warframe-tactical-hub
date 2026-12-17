@@ -53,6 +53,36 @@ interface SimulatorStatsCardProps {
   onShareUrl: () => void
 }
 
+const ELEMENT_BAR_COLORS: Record<string, string> = {
+  impact: 'bg-slate-400',
+  puncture: 'bg-amber-300',
+  slash: 'bg-rose-400',
+  heat: 'bg-orange-500',
+  cold: 'bg-sky-400',
+  electricity: 'bg-violet-400',
+  toxin: 'bg-emerald-500',
+  blast: 'bg-amber-500',
+  radiation: 'bg-yellow-400',
+  gas: 'bg-lime-500',
+  magnetic: 'bg-indigo-400',
+  viral: 'bg-pink-500',
+  corrosive: 'bg-green-500',
+  void: 'bg-cyan-400',
+}
+
+function DeltaMiniBar({ pct }: { pct: number }) {
+  const clamped = Math.min(100, Math.abs(pct))
+  if (Math.abs(pct) < 0.05) return null
+  return (
+    <span className="inline-block h-1.5 w-10 overflow-hidden rounded-full bg-card align-middle">
+      <span
+        className={`block h-full ${pct > 0 ? 'bg-success' : 'bg-danger'}`}
+        style={{ width: `${Math.max(8, clamped)}%` }}
+      />
+    </span>
+  )
+}
+
 export function SimulatorStatsCard({
   lang,
   itemId,
@@ -81,7 +111,7 @@ export function SimulatorStatsCard({
   const isPinnedForCurrent = Boolean(pinnedBaseline && pinnedBaseline.itemId === itemId)
 
   return (
-    <div className="lg:col-span-5 space-y-3">
+    <div id="sim-stats-card" className="lg:col-span-5 space-y-3 scroll-mt-20">
       <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="flex items-center gap-1.5 text-sm font-bold text-orokin-bright">
@@ -137,14 +167,17 @@ export function SimulatorStatsCard({
                   const dTgt = bTgt > 0 ? ((curTgt - bTgt) / bTgt) * 100 : 0
                   return (
                     <>
-                      <span className={dBurst > 0.05 ? 'text-success font-bold' : dBurst < -0.05 ? 'text-danger font-bold' : 'text-ink-muted'}>
-                        Burst: {dBurst > 0 ? '+' : ''}{dBurst.toFixed(1)}%
+                      <span className={`inline-flex items-center gap-1 ${dBurst > 0.05 ? 'text-success font-bold' : dBurst < -0.05 ? 'text-danger font-bold' : 'text-ink-muted'}`}>
+                        <span>Burst: {dBurst > 0 ? '+' : ''}{dBurst.toFixed(1)}%</span>
+                        <DeltaMiniBar pct={dBurst} />
                       </span>
-                      <span className={dSust > 0.05 ? 'text-success font-bold' : dSust < -0.05 ? 'text-danger font-bold' : 'text-ink-muted'}>
-                        Sust: {dSust > 0 ? '+' : ''}{dSust.toFixed(1)}%
+                      <span className={`inline-flex items-center gap-1 ${dSust > 0.05 ? 'text-success font-bold' : dSust < -0.05 ? 'text-danger font-bold' : 'text-ink-muted'}`}>
+                        <span>Sust: {dSust > 0 ? '+' : ''}{dSust.toFixed(1)}%</span>
+                        <DeltaMiniBar pct={dSust} />
                       </span>
-                      <span className={dTgt > 0.05 ? 'text-success font-bold' : dTgt < -0.05 ? 'text-danger font-bold' : 'text-ink-muted'}>
-                        Target: {dTgt > 0 ? '+' : ''}{dTgt.toFixed(1)}%
+                      <span className={`inline-flex items-center gap-1 ${dTgt > 0.05 ? 'text-success font-bold' : dTgt < -0.05 ? 'text-danger font-bold' : 'text-ink-muted'}`}>
+                        <span>Target: {dTgt > 0 ? '+' : ''}{dTgt.toFixed(1)}%</span>
+                        <DeltaMiniBar pct={dTgt} />
                       </span>
                     </>
                   )
@@ -160,14 +193,17 @@ export function SimulatorStatsCard({
                   const dDur = wfModdedStats.abilityDuration - pinnedBaseline.warframeStats.abilityDuration
                   return (
                     <>
-                      <span className={dEhp > 0.05 ? 'text-success font-bold' : dEhp < -0.05 ? 'text-danger font-bold' : 'text-ink-muted'}>
-                        EHP: {dEhp > 0 ? '+' : ''}{dEhp.toFixed(1)}%
+                      <span className={`inline-flex items-center gap-1 ${dEhp > 0.05 ? 'text-success font-bold' : dEhp < -0.05 ? 'text-danger font-bold' : 'text-ink-muted'}`}>
+                        <span>EHP: {dEhp > 0 ? '+' : ''}{dEhp.toFixed(1)}%</span>
+                        <DeltaMiniBar pct={dEhp} />
                       </span>
-                      <span className={dStr > 0 ? 'text-success font-bold' : dStr < 0 ? 'text-danger font-bold' : 'text-ink-muted'}>
-                        STR: {dStr > 0 ? '+' : ''}{dStr}%
+                      <span className={`inline-flex items-center gap-1 ${dStr > 0 ? 'text-success font-bold' : dStr < 0 ? 'text-danger font-bold' : 'text-ink-muted'}`}>
+                        <span>STR: {dStr > 0 ? '+' : ''}{dStr}%</span>
+                        <DeltaMiniBar pct={dStr} />
                       </span>
-                      <span className={dDur > 0 ? 'text-success font-bold' : dDur < 0 ? 'text-danger font-bold' : 'text-ink-muted'}>
-                        DUR: {dDur > 0 ? '+' : ''}{dDur}%
+                      <span className={`inline-flex items-center gap-1 ${dDur > 0 ? 'text-success font-bold' : dDur < 0 ? 'text-danger font-bold' : 'text-ink-muted'}`}>
+                        <span>DUR: {dDur > 0 ? '+' : ''}{dDur}%</span>
+                        <DeltaMiniBar pct={dDur} />
                       </span>
                     </>
                   )
@@ -186,23 +222,41 @@ export function SimulatorStatsCard({
               { label: lang === 'zh' ? '護甲 Armor' : 'Armor', base: wfBaseStats.armor, mod: wfModdedStats.armor, suffix: ` (${wfModdedStats.armorDrPercent}% DR)` },
               { label: lang === 'zh' ? '有效生命 EHP' : 'Effective HP', base: wfBaseStats.effectiveHp, mod: wfModdedStats.effectiveHp },
               { label: lang === 'zh' ? '能量上限 Energy' : 'Energy', base: wfBaseStats.energy, mod: wfModdedStats.energy },
-              { label: lang === 'zh' ? '技能強度 Strength' : 'Strength', base: wfBaseStats.abilityStrength, mod: wfModdedStats.abilityStrength, unit: '%' },
-              { label: lang === 'zh' ? '技能持續 Duration' : 'Duration', base: wfBaseStats.abilityDuration, mod: wfModdedStats.abilityDuration, unit: '%' },
-              { label: lang === 'zh' ? '技能效率 Efficiency' : 'Efficiency', base: wfBaseStats.abilityEfficiency, mod: wfModdedStats.abilityEfficiency, unit: '%' },
-              { label: lang === 'zh' ? '技能範圍 Range' : 'Range', base: wfBaseStats.abilityRange, mod: wfModdedStats.abilityRange, unit: '%' },
+              { label: lang === 'zh' ? '技能強度 Strength' : 'Strength', base: wfBaseStats.abilityStrength, mod: wfModdedStats.abilityStrength, unit: '%', isAbilityStat: true },
+              { label: lang === 'zh' ? '技能持續 Duration' : 'Duration', base: wfBaseStats.abilityDuration, mod: wfModdedStats.abilityDuration, unit: '%', isAbilityStat: true },
+              { label: lang === 'zh' ? '技能效率 Efficiency' : 'Efficiency', base: wfBaseStats.abilityEfficiency, mod: wfModdedStats.abilityEfficiency, unit: '%', isAbilityStat: true },
+              { label: lang === 'zh' ? '技能範圍 Range' : 'Range', base: wfBaseStats.abilityRange, mod: wfModdedStats.abilityRange, unit: '%', isAbilityStat: true },
             ].map((row) => {
               const diff = row.mod - row.base
+              const barPct = Math.min(100, Math.round((row.mod / 300) * 100))
               return (
-                <div key={row.label} className="flex items-center justify-between border-b border-border/40 pb-1.5">
-                  <span className="text-ink-muted">{row.label}</span>
-                  <div className="font-mono font-semibold text-ink">
-                    <span>{row.mod}{row.unit ?? ''}{row.suffix ?? ''}</span>
-                    {diff !== 0 && (
-                      <span className={`ml-2 text-[11px] ${diff > 0 ? 'text-success' : 'text-danger'}`}>
-                        ({diff > 0 ? '+' : ''}{diff}{row.unit ?? ''})
-                      </span>
-                    )}
+                <div key={row.label} className="border-b border-border/40 pb-1.5 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-ink-muted">{row.label}</span>
+                    <div className="font-mono font-semibold text-ink">
+                      <span>{row.mod}{row.unit ?? ''}{row.suffix ?? ''}</span>
+                      {diff !== 0 && (
+                        <span className={`ml-2 text-[11px] ${diff > 0 ? 'text-success' : 'text-danger'}`}>
+                          ({diff > 0 ? '+' : ''}{diff}{row.unit ?? ''})
+                        </span>
+                      )}
+                    </div>
                   </div>
+                  {row.isAbilityStat && (
+                    <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-surface">
+                      <span
+                        className="absolute inset-y-0 w-0.5 bg-ink-muted/50"
+                        style={{ left: '33.3%' }}
+                        title="100% baseline"
+                      />
+                      <div
+                        className={`h-full transition-all ${
+                          row.mod > 100 ? 'bg-success' : row.mod < 100 ? 'bg-danger' : 'bg-orokin'
+                        }`}
+                        style={{ width: `${Math.max(4, barPct)}%` }}
+                      />
+                    </div>
+                  )}
                 </div>
               )
             })}
@@ -250,23 +304,41 @@ export function SimulatorStatsCard({
               </div>
             </div>
 
-            <div className="flex items-center justify-between border-b border-border/40 pb-1.5">
-              <span className="text-ink-muted">{lang === 'zh' ? '暴擊率 Crit Chance' : 'Crit Chance'}</span>
-              <div className="flex items-center gap-1.5 font-mono font-semibold">
-                {critTierMeta && (
-                  <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${critTierMeta.badgeClass}`}>
-                    {lang === 'zh' ? critTierMeta.labelZh : critTierMeta.labelEn}
+            <div className="border-b border-border/40 pb-2 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-ink-muted">{lang === 'zh' ? '暴擊率 Crit Chance' : 'Crit Chance'}</span>
+                <div className="flex items-center gap-1.5 font-mono font-semibold">
+                  {critTierMeta && (
+                    <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${critTierMeta.badgeClass}`}>
+                      {lang === 'zh' ? critTierMeta.labelZh : critTierMeta.labelEn}
+                    </span>
+                  )}
+                  <span className={critTierMeta?.colorClass ?? 'text-ink'}>
+                    {(Math.round(wpModdedStats.critChance * 1000) / 10).toLocaleString()}%
                   </span>
-                )}
-                <span className={critTierMeta?.colorClass ?? 'text-ink'}>
-                  {(Math.round(wpModdedStats.critChance * 1000) / 10).toLocaleString()}%
-                </span>
-                {Math.round((wpModdedStats.critChance - wpBaseStats.critChance) * 1000) !== 0 && (
-                  <span className={`text-[11px] ${wpModdedStats.critChance > wpBaseStats.critChance ? 'text-success' : 'text-danger'}`}>
-                    ({wpModdedStats.critChance > wpBaseStats.critChance ? '+' : ''}
-                    {(Math.round((wpModdedStats.critChance - wpBaseStats.critChance) * 1000) / 10).toLocaleString()}%)
-                  </span>
-                )}
+                  {Math.round((wpModdedStats.critChance - wpBaseStats.critChance) * 1000) !== 0 && (
+                    <span className={`text-[11px] ${wpModdedStats.critChance > wpBaseStats.critChance ? 'text-success' : 'text-danger'}`}>
+                      ({wpModdedStats.critChance > wpBaseStats.critChance ? '+' : ''}
+                      {(Math.round((wpModdedStats.critChance - wpBaseStats.critChance) * 1000) / 10).toLocaleString()}%)
+                    </span>
+                  )}
+                </div>
+              </div>
+              {/* 3-Tier Crit Progress Gauge (0-100-200-300%+) */}
+              <div className="grid grid-cols-3 gap-1">
+                {[0, 1, 2].map((segIdx) => {
+                  const fill = Math.max(0, Math.min(1, wpModdedStats.critChance - segIdx))
+                  const barColor =
+                    segIdx === 0 ? 'bg-amber-400' : segIdx === 1 ? 'bg-orange-500' : 'bg-rose-500'
+                  return (
+                    <div key={segIdx} className="h-1.5 overflow-hidden rounded-full bg-surface">
+                      <div
+                        className={`h-full transition-all ${barColor}`}
+                        style={{ width: `${Math.round(fill * 100)}%` }}
+                      />
+                    </div>
+                  )
+                })}
               </div>
             </div>
 
@@ -369,26 +441,53 @@ export function SimulatorStatsCard({
               </div>
             )}
 
-            {/* Auto-Combined Elemental Breakdown */}
-            <div className="pt-2 border-t border-border/40 space-y-1.5">
+            {/* Auto-Combined Elemental Breakdown + Status Weighting Bar */}
+            <div className="pt-2 border-t border-border/40 space-y-2">
               <div className="flex items-center justify-between text-[11px] text-ink-muted">
-                <span>{lang === 'zh' ? '自動合成傷害分布 (依槽位順序)' : 'Auto-Combined Damage (Slot Order)'}</span>
+                <span>{lang === 'zh' ? '傷害與異常權重分布 (依槽位順序)' : 'Damage & Status Weighting (Slot Order)'}</span>
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {wpModdedStats.combinedElements.map((el) => (
-                  <span
-                    key={el.id}
-                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
-                      el.isCombined
-                        ? 'border-orokin/50 bg-orokin/10 text-orokin-bright'
-                        : 'border-border bg-surface text-void'
-                    }`}
-                  >
-                    <ElementIcon element={el.id} className="h-3.5 w-3.5" />
-                    <span>{lang === 'zh' ? el.zh : el.en}: {el.amount}</span>
-                  </span>
-                ))}
-              </div>
+              {(() => {
+                const totalDmg = wpModdedStats.combinedElements.reduce((s, e) => s + e.amount, 0)
+                return (
+                  <>
+                    {totalDmg > 0 && (
+                      <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-surface">
+                        {wpModdedStats.combinedElements.map((el) => {
+                          const sharePct = (el.amount / totalDmg) * 100
+                          return (
+                            <div
+                              key={el.id}
+                              title={`${lang === 'zh' ? el.zh : el.en} ${Math.round(sharePct)}%`}
+                              className={`h-full transition-all ${ELEMENT_BAR_COLORS[el.id] ?? 'bg-orokin'}`}
+                              style={{ width: `${Math.max(2, sharePct)}%` }}
+                            />
+                          )
+                        })}
+                      </div>
+                    )}
+                    <div className="flex flex-wrap gap-1.5">
+                      {wpModdedStats.combinedElements.map((el) => {
+                        const sharePct = totalDmg > 0 ? Math.round((el.amount / totalDmg) * 100) : 0
+                        return (
+                          <span
+                            key={el.id}
+                            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
+                              el.isCombined
+                                ? 'border-orokin/50 bg-orokin/10 text-orokin-bright'
+                                : 'border-border bg-surface text-void'
+                            }`}
+                          >
+                            <ElementIcon element={el.id} className="h-3.5 w-3.5" />
+                            <span>
+                              {lang === 'zh' ? el.zh : el.en}: {el.amount} ({sharePct}%)
+                            </span>
+                          </span>
+                        )
+                      })}
+                    </div>
+                  </>
+                )
+              })()}
             </div>
 
             {wpModdedStats.incarnonNotes.length > 0 && (

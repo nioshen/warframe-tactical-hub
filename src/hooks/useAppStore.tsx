@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type {
   BuildsSubMode,
   FarmingTodoItem,
@@ -38,6 +38,13 @@ function readJsonStorage<T>(key: string, fallback: T): T {
   } catch {
     return fallback
   }
+}
+
+export interface ToastNotification {
+  id: number
+  message: string
+  undoLabel?: string
+  onUndo?: () => void
 }
 
 export interface SimulatorDraft {
@@ -102,6 +109,9 @@ interface AppStoreContextValue {
   applyImportedSync: (incoming: UserSyncState, mode: 'merge' | 'overwrite') => void
   isSearchOpen: boolean
   setSearchOpen: (open: boolean) => void
+  toast: ToastNotification | null
+  showToast: (message: string, options?: { undoLabel?: string; onUndo?: () => void }) => void
+  dismissToast: () => void
 }
 
 const AppStoreContext = createContext<AppStoreContextValue | null>(null)
@@ -152,6 +162,44 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   const [simulatorDraft, setSimulatorDraft] = useState<SimulatorDraft | null>(null)
   const [pendingIncomingSync, setPendingIncomingSync] = useState<UserSyncState | null>(null)
+  const [toast, setToast] = useState<ToastNotification | null>(null)
+  const toastTimerRef = useRef<number | null>(null)
+
+  const farmingListRef = useRef(farmingList)
+  farmingListRef.current = farmingList
+  const savedBuildsRef = useRef(savedBuilds)
+  savedBuildsRef.current = savedBuilds
+
+  const dismissToast = useCallback(() => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current)
+      toastTimerRef.current = null
+    }
+    setToast(null)
+  }, [])
+
+  const showToast = useCallback(
+    (message: string, options?: { undoLabel?: string; onUndo?: () => void }) => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current)
+      }
+      const id = Date.now()
+      setToast({ id, message, undoLabel: options?.undoLabel, onUndo: options?.onUndo })
+      toastTimerRef.current = window.setTimeout(() => {
+        setToast((prev) => (prev?.id === id ? null : prev))
+        toastTimerRef.current = null
+      }, 4500)
+    },
+    []
+  )
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current)
+      }
+    }
+  }, [])
 
   const setLang = useCallback((next: Language) => {
     setLangState(next)
@@ -234,22 +282,29 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setPlayerFilterState(next)
   }, [])
 
-  const addResourceToFarm = useCallback((res: ResourceGuide) => {
-    setFarmingList((prev) => {
-      if (prev.some((i) => i.id === res.id)) return prev
-      return [
-        ...prev,
-        {
-          id: res.id,
-          nameZh: res.name.zh,
-          nameEn: res.name.en,
-          current: 0,
-          target: res.defaultTarget,
-          done: false,
-        },
-      ]
-    })
-  }, [])
+  const addResourceToFarm = useCallback(
+    (res: ResourceGuide) => {
+      if (farmingListRef.current.some((i) => i.id === res.id)) return
+      setFarmingList((prev) => {
+        if (prev.some((i) => i.id === res.id)) return prev
+        return [
+          ...prev,
+          {
+            id: res.id,
+            nameZh: res.name.zh,
+            nameEn: res.name.en,
+            current: 0,
+            target: res.defaultTarget,
+            done: false,
+          },
+        ]
+      })
+      showToast(
+        lang === 'zh' ? `已加入待農清單：${res.name.zh}` : `Added to farm list: ${res.name.en}`
+      )
+    },
+    [lang, showToast]
+  )
 
   const upsertFarmCounts = useCallback(
     (entries: { resource: ResourceGuide; count: number; mode: 'set' | 'add' }[]) => {
@@ -301,9 +356,31 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     )
   }, [])
 
-  const removeFarmItem = useCallback((id: string) => {
-    setFarmingList((prev) => prev.filter((item) => item.id !== id))
-  }, [])
+  const removeFarmItem = useCallback(
+    (id: string) => {
+      const idx = farmingListRef.current.findIndex((item) => item.id === id)
+      if (idx < 0) return
+      const removed = farmingListRef.current[idx]
+      setFarmingList((prev) => prev.filter((item) => item.id !== id))
+      showToast(
+        lang === 'zh'
+          ? `已移除「${removed.nameZh}」`
+          : `Removed "${removed.nameEn}"`,
+        {
+          undoLabel: lang === 'zh' ? '復原' : 'Undo',
+          onUndo: () => {
+            setFarmingList((prev) => {
+              if (prev.some((i) => i.id === removed.id)) return prev
+              const next = [...prev]
+              next.splice(Math.min(idx, next.length), 0, removed)
+              return next
+            })
+          },
+        }
+      )
+    },
+    [lang, showToast]
+  )
 
   const toggleBookmark = useCallback((id: string) => {
     setBookmarkedIds((prev) =>
@@ -324,9 +401,29 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     ])
   }, [])
 
-  const deleteSavedBuild = useCallback((id: string) => {
-    setSavedBuilds((prev) => prev.filter((b) => b.id !== id))
-  }, [])
+  const deleteSavedBuild = useCallback(
+    (id: string) => {
+      const idx = savedBuildsRef.current.findIndex((b) => b.id === id)
+      if (idx < 0) return
+      const removed = savedBuildsRef.current[idx]
+      setSavedBuilds((prev) => prev.filter((b) => b.id !== id))
+      showToast(
+        lang === 'zh' ? `已刪除配卡「${removed.name}」` : `Deleted build "${removed.name}"`,
+        {
+          undoLabel: lang === 'zh' ? '復原' : 'Undo',
+          onUndo: () => {
+            setSavedBuilds((prev) => {
+              if (prev.some((b) => b.id === removed.id)) return prev
+              const next = [...prev]
+              next.splice(Math.min(idx, next.length), 0, removed)
+              return next
+            })
+          },
+        }
+      )
+    },
+    [lang, showToast]
+  )
 
   const setMasteryStatus = useCallback((key: string, status: MasteryStatus | null) => {
     setMasteryMap((prev) => {
@@ -483,6 +580,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         applyImportedSync,
         isSearchOpen,
         setSearchOpen,
+        toast,
+        showToast,
+        dismissToast,
       }}
     >
       {children}

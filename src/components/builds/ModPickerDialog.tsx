@@ -19,6 +19,36 @@ interface ModPickerDialogProps {
   onSelectMod: (modId: string | null) => void
 }
 
+type ModStatFilter =
+  | 'all'
+  | 'damage'
+  | 'crit'
+  | 'status'
+  | 'element'
+  | 'utility'
+  | 'strength'
+  | 'duration'
+  | 'efficiency'
+  | 'range'
+  | 'survival'
+
+function matchesStatFilter(mod: CatalogMod, filter: ModStatFilter): boolean {
+  if (filter === 'all') return true
+  const eff = mod.effects
+  const has = (...keys: string[]) => keys.some((k) => typeof eff[k] === 'number' && (eff[k] ?? 0) !== 0)
+  if (filter === 'damage') return has('baseDamage', 'meleeDamage', 'multishot')
+  if (filter === 'crit') return has('critChance', 'critMultiplier')
+  if (filter === 'status') return has('statusChance', 'corrosiveBonus')
+  if (filter === 'element') return has('heat', 'cold', 'electricity', 'toxin')
+  if (filter === 'utility') return has('fireRate', 'reloadSpeed', 'magazine', 'punchThrough')
+  if (filter === 'strength') return has('abilityStrength')
+  if (filter === 'duration') return has('abilityDuration')
+  if (filter === 'efficiency') return has('abilityEfficiency')
+  if (filter === 'range') return has('abilityRange')
+  if (filter === 'survival') return has('health', 'flatHealth', 'shield', 'flatShield', 'armor', 'flatArmor', 'energy')
+  return true
+}
+
 export function ModPickerDialog({
   open,
   onClose,
@@ -34,6 +64,26 @@ export function ModPickerDialog({
   const { lang } = useAppStore()
   const [query, setQuery] = useState('')
   const [polFilter, setPolFilter] = useState<'all' | Polarity>('all')
+  const [statFilter, setStatFilter] = useState<ModStatFilter>('all')
+
+  const statChips: { id: ModStatFilter; zh: string; en: string }[] =
+    itemKind === 'warframe'
+      ? [
+          { id: 'all', zh: '全部屬性', en: 'All Stats' },
+          { id: 'strength', zh: '技能強度', en: 'Strength' },
+          { id: 'duration', zh: '技能持續', en: 'Duration' },
+          { id: 'efficiency', zh: '技能效率', en: 'Efficiency' },
+          { id: 'range', zh: '技能範圍', en: 'Range' },
+          { id: 'survival', zh: '生存/能量', en: 'Survival' },
+        ]
+      : [
+          { id: 'all', zh: '全部屬性', en: 'All Stats' },
+          { id: 'damage', zh: '基礎/多重', en: 'DMG / Multi' },
+          { id: 'crit', zh: '暴擊', en: 'Crit' },
+          { id: 'status', zh: '觸發', en: 'Status' },
+          { id: 'element', zh: '元素傷害', en: 'Elements' },
+          { id: 'utility', zh: '攻速/機能', en: 'Rate / Util' },
+        ]
 
   const compatibleMods = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -48,6 +98,7 @@ export function ModPickerDialog({
         return isModCompatibleWithItem(m, itemKind, weaponCategory, weaponClass)
       })
       .filter((m) => (polFilter === 'all' ? true : m.polarity === polFilter))
+      .filter((m) => matchesStatFilter(m, statFilter))
       .filter((m) => {
         if (!q) return true
         return [m.nameZh, m.nameEn, ...m.aliases, ...m.statsTextEn]
@@ -55,8 +106,16 @@ export function ModPickerDialog({
           .toLowerCase()
           .includes(q)
       })
-      .slice(0, 60)
-  }, [allMods, slotMode, itemKind, weaponCategory, weaponClass, polFilter, query])
+      .sort((a, b) => {
+        if (q) {
+          const aPrefix = a.nameEn.toLowerCase().startsWith(q) || a.nameZh.toLowerCase().startsWith(q) ? 1 : 0
+          const bPrefix = b.nameEn.toLowerCase().startsWith(q) || b.nameZh.toLowerCase().startsWith(q) ? 1 : 0
+          if (aPrefix !== bPrefix) return bPrefix - aPrefix
+        }
+        return b.maxDrain - a.maxDrain
+      })
+      .slice(0, 80)
+  }, [allMods, slotMode, itemKind, weaponCategory, weaponClass, polFilter, statFilter, query])
 
   return (
     <ModalDialog
@@ -103,6 +162,25 @@ export function ModPickerDialog({
             </button>
           )}
         </div>
+
+        {slotMode === 'normal' && (
+          <div className="flex flex-wrap gap-1.5">
+            {statChips.map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setStatFilter(chip.id)}
+                className={`rounded-lg border px-2.5 py-1 text-xs font-medium ${
+                  statFilter === chip.id
+                    ? 'border-void bg-void/15 text-void font-semibold'
+                    : 'border-border bg-surface text-ink-muted hover:text-ink'
+                }`}
+              >
+                {lang === 'zh' ? chip.zh : chip.en}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="flex flex-wrap gap-1.5">
           {(['all', 'madurai', 'vazarin', 'naramon', 'zenurik', 'umbra'] as const).map((pol) => (

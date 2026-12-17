@@ -194,6 +194,12 @@ export function OcrScannerBox({
         </button>
       </div>
 
+      <p className="text-[11px] text-ink-muted">
+        {lang === 'zh'
+          ? '拍攝小技巧：只裁切 Mod 名稱或倉庫數字區域、避開螢幕反光可大幅提升辨識準確率。'
+          : 'Tip: Crop closely to mod names or inventory counts and avoid screen glare for best accuracy.'}
+      </p>
+
       {previewUrl && (
         <div className="overflow-hidden rounded-lg border border-border bg-card">
           <img

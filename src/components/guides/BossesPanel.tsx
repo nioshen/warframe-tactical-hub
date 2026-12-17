@@ -1,16 +1,69 @@
-import { useMemo, useState } from 'react'
-import { Bookmark, ChevronRight, Clock, ShieldAlert, Swords } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Bookmark, ChevronRight, Clock, Eye, ShieldAlert, Sun, Swords } from 'lucide-react'
 import { BOSS_GUIDES } from '../../data/curated/bosses'
 import { useAppStore } from '../../hooks/useAppStore'
 import { pickText } from '../../i18n/translations'
 import type { WorldstateData } from '../../types/warframe'
 import { BilingualTextLine, CopyButton } from '../common/BilingualLabel'
+import { ModalDialog } from '../common/ModalDialog'
 import { ElementBadge } from '../common/WarframeIcons'
 
 export function BossesPanel({ worldstate }: { worldstate: WorldstateData }) {
   const { lang, playerFilter, focusedId, setFocusedId, bookmarkedIds, toggleBookmark } =
     useAppStore()
   const [filterText, setFilterText] = useState('')
+  const [glanceBossId, setGlanceBossId] = useState<string | null>(null)
+  const [wakeLockActive, setWakeLockActive] = useState(false)
+  const [wakeLockStatus, setWakeLockStatus] = useState<string | null>(null)
+  const wakeLockRef = useRef<WakeLockSentinel | null>(null)
+
+  const releaseWakeLock = async () => {
+    try {
+      await wakeLockRef.current?.release()
+    } catch {}
+    wakeLockRef.current = null
+    setWakeLockActive(false)
+  }
+
+  const toggleWakeLock = async () => {
+    if (wakeLockActive) {
+      await releaseWakeLock()
+      setWakeLockStatus(null)
+      return
+    }
+    if (!('wakeLock' in navigator)) {
+      setWakeLockStatus(
+        lang === 'zh'
+          ? '此瀏覽器不支援螢幕防休眠（仍可使用高對比盯屏視圖）。'
+          : 'Screen Wake Lock unsupported in this browser.'
+      )
+      return
+    }
+    try {
+      const sentinel = await navigator.wakeLock.request('screen')
+      wakeLockRef.current = sentinel
+      sentinel.addEventListener('release', () => setWakeLockActive(false))
+      setWakeLockActive(true)
+      setWakeLockStatus(null)
+    } catch {
+      setWakeLockStatus(
+        lang === 'zh'
+          ? '目前分頁無法取得防休眠權限（系統限制）。'
+          : 'Unable to acquire screen Wake Lock right now.'
+      )
+    }
+  }
+
+  useEffect(() => {
+    return () => {
+      void releaseWakeLock()
+    }
+  }, [])
+
+  const glanceBoss = useMemo(
+    () => (glanceBossId ? BOSS_GUIDES.find((b) => b.id === glanceBossId) ?? null : null),
+    [glanceBossId]
+  )
 
   const preferSquad = playerFilter.party === 'squad' || playerFilter.stage === 'steel_path'
 
@@ -129,7 +182,15 @@ export function BossesPanel({ worldstate }: { worldstate: WorldstateData }) {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setGlanceBossId(boss.id)}
+                    className="inline-flex items-center gap-1 rounded-xl border border-void/40 bg-void/10 px-2.5 py-1.5 text-xs font-semibold text-void hover:bg-void/20"
+                  >
+                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{lang === 'zh' ? '戰鬥盯屏' : 'Focus Card'}</span>
+                  </button>
                   <CopyButton value={pickText(boss.recruitText, lang)} />
                   <button
                     type="button"
@@ -239,6 +300,70 @@ export function BossesPanel({ worldstate }: { worldstate: WorldstateData }) {
           )
         })}
       </div>
+      <ModalDialog
+        open={Boolean(glanceBoss)}
+        onClose={() => {
+          setGlanceBossId(null)
+          setWakeLockStatus(null)
+          void releaseWakeLock()
+        }}
+        title={glanceBoss ? (lang === 'zh' ? `戰鬥盯屏：${glanceBoss.name.zh}` : `Focus: ${glanceBoss.name.en}`) : ''}
+        subtitle={
+          lang === 'zh'
+            ? '精簡高對比視圖，方便放於桌邊餘光速查階段機制與弱點元素'
+            : 'High-contrast tactical card for quick at-a-glance combat reference'
+        }
+        variant="modal"
+        maxWidthClass="max-w-xl"
+      >
+        {glanceBoss && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface p-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {renderWorldstateBadge(glanceBoss.worldstateHook)}
+                {glanceBoss.weaknesses.map((w) => (
+                  <ElementBadge key={w} label={w} variant="weakness" />
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => void toggleWakeLock()}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+                  wakeLockActive
+                    ? 'border-success bg-success/15 text-success'
+                    : 'border-border bg-card text-ink-muted hover:border-orokin hover:text-ink'
+                }`}
+              >
+                <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {wakeLockActive
+                    ? (lang === 'zh' ? '螢幕防休眠已開啟' : 'Wake Lock ON')
+                    : (lang === 'zh' ? '開啟防休眠 (Wake Lock)' : 'Keep Screen Awake')}
+                </span>
+              </button>
+            </div>
+
+            {wakeLockStatus && (
+              <p className="text-[11px] text-amber-700 dark:text-amber-300">{wakeLockStatus}</p>
+            )}
+
+            <div className="rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm font-medium text-ink">
+              {pickText(glanceBoss.mechanicsBadge, lang)}
+            </div>
+
+            <div className="space-y-2.5">
+              {glanceBoss.phases.map((phase, idx) => (
+                <div key={phase.title.en} className="rounded-xl border border-border bg-card p-3 space-y-1">
+                  <div className="text-sm font-bold text-orokin-bright">
+                    {idx + 1}. {pickText(phase.title, lang)}
+                  </div>
+                  <p className="text-xs text-ink">{pickText(phase.summary, lang)}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </ModalDialog>
     </div>
   )
 }

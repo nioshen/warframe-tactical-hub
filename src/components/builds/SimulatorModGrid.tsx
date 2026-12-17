@@ -1,4 +1,5 @@
-import { Plus, SlidersHorizontal, Sparkles, Trash2 } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Minus, Plus, SlidersHorizontal, Sparkles, Trash2 } from 'lucide-react'
 import { CATALOG_ARCANES } from '../../data/curated/arcanes'
 import { getShardColorMeta } from '../../data/curated/shards'
 import { pickText } from '../../i18n/translations'
@@ -10,8 +11,13 @@ import type {
   Language,
   Polarity,
 } from '../../types/warframe'
-import type { CapacitySummary } from '../../utils/simulator'
-import { PolarityGlyph, getModRarityAccentClass } from '../common/WarframeIcons'
+import {
+  getModPrimaryElements,
+  inferModMaxRank,
+  type CapacitySummary,
+  type PrimaryElement,
+} from '../../utils/simulator'
+import { ElementIcon, PolarityGlyph, getModRarityAccentClass } from '../common/WarframeIcons'
 
 interface SimulatorModGridProps {
   lang: Language
@@ -22,6 +28,8 @@ interface SimulatorModGridProps {
   exilusMod: CatalogMod | null
   slotModIds: (string | null)[]
   slotPolarities: (Polarity | null)[]
+  slotModRanks: Record<number, number>
+  weaponInnateElements?: PrimaryElement[]
   modMap: Map<string, CatalogMod>
   capacity: CapacitySummary
   swapMode: boolean
@@ -34,6 +42,8 @@ interface SimulatorModGridProps {
   onOpenModPicker: (target: { type: 'aura' | 'stance' | 'exilus' } | { type: 'normal'; index: number }) => void
   onSlotTap: (index: number) => void
   onCyclePolarity: (index: number) => void
+  onChangeModRank: (slotIdx: number, rank: number) => void
+  onDragSwapSlots: (srcIdx: number, dstIdx: number) => void
   onOpenArcanePicker: (slotIndex: number) => void
   onRemoveArcane: (slotIndex: number) => void
   onToggleRiven: () => void
@@ -51,6 +61,8 @@ export function SimulatorModGrid({
   exilusMod,
   slotModIds,
   slotPolarities,
+  slotModRanks,
+  weaponInnateElements,
   modMap,
   capacity,
   swapMode,
@@ -63,6 +75,8 @@ export function SimulatorModGrid({
   onOpenModPicker,
   onSlotTap,
   onCyclePolarity,
+  onChangeModRank,
+  onDragSwapSlots,
   onOpenArcanePicker,
   onRemoveArcane,
   onToggleRiven,
@@ -70,6 +84,30 @@ export function SimulatorModGrid({
   onSelectIncarnon,
   onOpenShardPicker,
 }: SimulatorModGridProps) {
+  const [dragSrcIdx, setDragSrcIdx] = useState<number | null>(null)
+  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null)
+
+  const slotElementOrder = useMemo(() => {
+    const seen = new Set<PrimaryElement>()
+    const badges: { order: number; elements: PrimaryElement[] }[] = Array.from(
+      { length: 8 },
+      () => ({ order: 0, elements: [] })
+    )
+    if (itemKind !== 'weapon') return badges
+    let orderNum = 0
+    slotModIds.forEach((mId, idx) => {
+      const mod = mId ? modMap.get(mId) ?? null : null
+      const els = getModPrimaryElements(mod)
+      if (els.length === 0) return
+      const newEls = els.filter((e) => !seen.has(e))
+      els.forEach((e) => seen.add(e))
+      if (newEls.length > 0) {
+        orderNum += 1
+        badges[idx] = { order: orderNum, elements: newEls }
+      }
+    })
+    return badges
+  }, [itemKind, slotModIds, modMap])
   return (
     <div className="lg:col-span-7 space-y-3">
       {/* Top Special Slots: Aura/Stance + Exilus */}
@@ -131,12 +169,41 @@ export function SimulatorModGrid({
           const isMatch = Boolean(mod && slotPol && (slotPol === 'universal' || mod.polarity === slotPol))
           const isMismatch = Boolean(mod && slotPol && slotPol !== 'universal' && mod.polarity !== slotPol)
           const isSwapSelected = swapMode && swapSourceIdx === idx
+          const isDragOver = dragOverIdx === idx && dragSrcIdx !== null && dragSrcIdx !== idx
+          const maxRank = mod ? inferModMaxRank(mod) : 0
+          const curRank = mod ? (slotModRanks[idx] ?? maxRank) : 0
+          const elemBadge = slotElementOrder[idx]
 
           return (
             <div
               key={idx}
+              draggable={Boolean(mod)}
+              onDragStart={(e) => {
+                setDragSrcIdx(idx)
+                e.dataTransfer.effectAllowed = 'move'
+              }}
+              onDragOver={(e) => {
+                if (dragSrcIdx === null) return
+                e.preventDefault()
+                if (dragOverIdx !== idx) setDragOverIdx(idx)
+              }}
+              onDragLeave={() => {
+                if (dragOverIdx === idx) setDragOverIdx(null)
+              }}
+              onDrop={(e) => {
+                e.preventDefault()
+                if (dragSrcIdx !== null && dragSrcIdx !== idx) {
+                  onDragSwapSlots(dragSrcIdx, idx)
+                }
+                setDragSrcIdx(null)
+                setDragOverIdx(null)
+              }}
+              onDragEnd={() => {
+                setDragSrcIdx(null)
+                setDragOverIdx(null)
+              }}
               className={`flex flex-col justify-between rounded-xl border p-2.5 transition-colors ${getModRarityAccentClass(mod)} ${
-                isSwapSelected
+                isSwapSelected || isDragOver
                   ? 'border-void ring-2 ring-void bg-void/10'
                   : mod
                     ? 'border-orokin/50 bg-card'
@@ -144,14 +211,27 @@ export function SimulatorModGrid({
               }`}
             >
               <div className="flex items-center justify-between gap-1">
-                <button
-                  type="button"
-                  onClick={() => onCyclePolarity(idx)}
-                  title={lang === 'zh' ? '點擊切換槽位極化 (Forma)' : 'Cycle slot polarity (Forma)'}
-                  className="inline-flex items-center justify-center rounded border border-border bg-surface px-1.5 py-0.5 text-ink hover:border-orokin"
-                >
-                  <PolarityGlyph polarity={slotPol} className="h-3.5 w-3.5" />
-                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => onCyclePolarity(idx)}
+                    title={lang === 'zh' ? '點擊切換槽位極化 (Forma)' : 'Cycle slot polarity (Forma)'}
+                    className="inline-flex items-center justify-center rounded border border-border bg-surface px-1.5 py-0.5 text-ink hover:border-orokin"
+                  >
+                    <PolarityGlyph polarity={slotPol} className="h-3.5 w-3.5" />
+                  </button>
+                  {elemBadge.order > 0 && (
+                    <span
+                      title={lang === 'zh' ? `元素合成第 ${elemBadge.order} 順位` : `Element order #${elemBadge.order}`}
+                      className="inline-flex items-center gap-0.5 rounded border border-orokin/40 bg-orokin/10 px-1 py-0.5 font-mono text-[10px] font-bold text-orokin-bright"
+                    >
+                      <span>#{elemBadge.order}</span>
+                      {elemBadge.elements.map((el) => (
+                        <ElementIcon key={el} element={el} className="h-2.5 w-2.5" />
+                      ))}
+                    </span>
+                  )}
+                </div>
                 <span
                   className={`font-mono text-xs font-bold ${
                     isMatch ? 'text-success' : isMismatch ? 'text-danger' : 'text-ink-muted'
@@ -182,16 +262,55 @@ export function SimulatorModGrid({
                   </span>
                 )}
               </button>
+
+              {mod && maxRank > 0 && (
+                <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px]">
+                  <span className="text-ink-muted">Rank</span>
+                  <div className="inline-flex items-center gap-0.5 rounded border border-border bg-surface px-1">
+                    <button
+                      type="button"
+                      disabled={curRank <= 0}
+                      onClick={() => onChangeModRank(idx, curRank - 1)}
+                      aria-label="Decrease mod rank"
+                      className="p-0.5 text-ink-muted hover:text-orokin disabled:opacity-40"
+                    >
+                      <Minus className="h-2.5 w-2.5" aria-hidden="true" />
+                    </button>
+                    <span className={`px-1 font-mono font-bold ${curRank < maxRank ? 'text-void' : 'text-ink'}`}>
+                      R{curRank}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={curRank >= maxRank}
+                      onClick={() => onChangeModRank(idx, curRank + 1)}
+                      aria-label="Increase mod rank"
+                      className="p-0.5 text-ink-muted hover:text-orokin disabled:opacity-40"
+                    >
+                      <Plus className="h-2.5 w-2.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )
         })}
       </div>
 
-      <p className="text-[11px] text-ink-muted">
-        {lang === 'zh'
-          ? '操作提示：點擊卡片開啟底部 Mod 選擇器；點擊左上角極性符號（○ / V / D / —）可進行 Forma 極化試算。系統將依槽位順序自動合成複合元素。'
-          : 'Tip: Tap any card slot to pick a Mod; tap polarity symbol (○ / V / D / —) for Forma. Elements auto-combine in slot order.'}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
+        <p>
+          {lang === 'zh'
+            ? '操作提示：點擊卡片選 Mod；桌面可拖拉槽位調換順序；點擊左上角極性可極化 (Forma)。'
+            : 'Tip: Tap slot to equip; drag cards on desktop to reorder; tap polarity to Forma.'}
+        </p>
+        {itemKind === 'weapon' && weaponInnateElements && weaponInnateElements.length > 0 && (
+          <span className="inline-flex items-center gap-1 rounded-md border border-void/40 bg-void/10 px-2 py-0.5 font-semibold text-void">
+            <span>{lang === 'zh' ? '第 9 順位（武器原生）：' : 'Innate Last (#9):'}</span>
+            {weaponInnateElements.map((el) => (
+              <ElementIcon key={el} element={el} className="h-3 w-3" />
+            ))}
+          </span>
+        )}
+      </div>
 
       {/* Arcane Slots + Custom Riven */}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">

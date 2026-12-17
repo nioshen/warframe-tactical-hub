@@ -25,13 +25,17 @@ import {
 import { calcRelicRunOdds } from '../relicMath'
 import { decodeBuildFromParam, encodeBuildToParam } from '../shareCodec'
 import {
+  applyModRank,
   calculateCapacity,
   calculateTargetDps,
   calculateWarframeStats,
   calculateWeaponStats,
   getCritTierMeta,
   getModConflict,
+  simulateElementOrder,
+  suggestMinimumForma,
 } from '../simulator'
+import { getArgonDecayCountdown, parseCycleProgress } from '../timeHelpers'
 import {
   QR_SAFE_CHAR_LIMIT,
   decodeSyncPayload,
@@ -563,5 +567,58 @@ describe('Share & Sync Codecs', () => {
 
     expect(trimmed.trimmedBuilds).toBe(true)
     expect(trimmed.code.length).toBeLessThanOrEqual(QR_SAFE_CHAR_LIMIT)
+  })
+})
+
+describe('v2.6 Visual, Mod Rank, Auto-Forma & Time Helpers', () => {
+  it('scales mod drain & effects with applyModRank and computes Auto-Forma suggestions', () => {
+    const blindRage = mods.find((m) => m.id === 'blind-rage')!
+    const r5BlindRage = applyModRank(blindRage, 5)
+    expect(r5BlindRage.maxDrain).toBe(blindRage.maxDrain - 5)
+    expect(r5BlindRage.effects.abilityStrength!).toBeLessThan(blindRage.effects.abilityStrength!)
+
+    // Build exceeding base 60 capacity with no polarities
+    const heavyMods = [
+      'blind-rage',
+      'transient-fortitude',
+      'primed-continuity',
+      'narrow-minded',
+      'primed-flow',
+      'umbral-intensify',
+      'adaptation',
+      'equilibrium',
+    ].map((id) => mods.find((m) => m.id === id)!)
+
+    const suggestion = suggestMinimumForma({
+      maxRank: 30,
+      hasPotato: true,
+      innatePolarities: [],
+      innateAuraPolarity: null,
+      auraPolarity: null,
+      auraMod: null,
+      exilusMod: null,
+      slotPolarities: Array(8).fill(null),
+      slotMods: heavyMods,
+    })
+    expect(suggestion.extraFormaNeeded).toBeGreaterThan(0)
+    expect(suggestion.canFit).toBe(true)
+    expect(suggestion.projectedRemaining).toBeGreaterThanOrEqual(0)
+  })
+
+  it('simulates multi-slot elemental ordering with innate #9 element and time helpers', () => {
+    const viralHeat = simulateElementOrder(['toxin', 'cold'], 'heat')
+    expect(viralHeat.map((e) => e.id)).toEqual(['viral', 'heat'])
+
+    const radToxin = simulateElementOrder(['heat', 'electricity', 'toxin'], null)
+    expect(radToxin.map((e) => e.id)).toEqual(['radiation', 'toxin'])
+
+    const argon = getArgonDecayCountdown(new Date('2026-12-18T22:30:00Z'))
+    expect(argon.hours).toBe(1)
+    expect(argon.minutes).toBe(30)
+    expect(argon.isUrgent).toBe(true)
+
+    expect(parseCycleProgress('25:00', 50)).toBe(50)
+    expect(parseCycleProgress('1h 00m', 120)).toBe(50)
+    expect(parseCycleProgress('--:--', 50)).toBeNull()
   })
 })

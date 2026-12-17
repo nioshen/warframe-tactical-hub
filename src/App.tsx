@@ -23,8 +23,12 @@ const SearchPalette = lazy(() =>
 
 function TabLoadingFallback() {
   return (
-    <div className="rounded-2xl border border-border bg-card p-8 text-center text-xs text-ink-muted">
-      Loading module...
+    <div className="space-y-4 animate-pulse" aria-busy="true">
+      <div className="h-24 rounded-2xl border border-border bg-card/70" />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="h-36 rounded-2xl border border-border bg-card/60" />
+        <div className="h-36 rounded-2xl border border-border bg-card/60" />
+      </div>
     </div>
   )
 }

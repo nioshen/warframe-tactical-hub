@@ -1,22 +1,30 @@
-import { useState } from 'react'
-import { Atom, Flame, ShieldCheck } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Atom, Flame, ShieldCheck, X } from 'lucide-react'
 import { ELEMENT_COMBOS, FACTION_WEAKNESSES, STATUS_EFFECTS } from '../../data/curated/elements'
 import { useAppStore } from '../../hooks/useAppStore'
 import { pickText } from '../../i18n/translations'
+import { simulateElementOrder, type PrimaryElement } from '../../utils/simulator'
 import { BilingualTextLine } from '../common/BilingualLabel'
 import { ElementBadge, ElementIcon } from '../common/WarframeIcons'
 import { ValenceFusionCard } from './ValenceFusionCard'
 
-const BASE_ELEMENTS = [
-  { id: 'Heat', zh: '火焰 Heat', en: 'Heat', color: 'border-orange-500/50 bg-orange-500/15 text-orange-800 dark:text-orange-300' },
-  { id: 'Cold', zh: '冰凍 Cold', en: 'Cold', color: 'border-sky-500/50 bg-sky-500/15 text-sky-800 dark:text-sky-300' },
-  { id: 'Electricity', zh: '電擊 Electricity', en: 'Electricity', color: 'border-violet-500/50 bg-violet-500/15 text-violet-800 dark:text-violet-300' },
-  { id: 'Toxin', zh: '毒素 Toxin', en: 'Toxin', color: 'border-emerald-500/50 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300' },
+const BASE_ELEMENTS: { id: 'Heat' | 'Cold' | 'Electricity' | 'Toxin'; key: PrimaryElement; zh: string; en: string; color: string }[] = [
+  { id: 'Heat', key: 'heat', zh: '火焰 Heat', en: 'Heat', color: 'border-orange-500/50 bg-orange-500/15 text-orange-800 dark:text-orange-300' },
+  { id: 'Cold', key: 'cold', zh: '冰凍 Cold', en: 'Cold', color: 'border-sky-500/50 bg-sky-500/15 text-sky-800 dark:text-sky-300' },
+  { id: 'Electricity', key: 'electricity', zh: '電擊 Electricity', en: 'Electricity', color: 'border-violet-500/50 bg-violet-500/15 text-violet-800 dark:text-violet-300' },
+  { id: 'Toxin', key: 'toxin', zh: '毒素 Toxin', en: 'Toxin', color: 'border-emerald-500/50 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300' },
 ]
 
 export function ElementsPanel() {
   const { lang } = useAppStore()
   const [selectedBase, setSelectedBase] = useState<string[]>(['Toxin', 'Cold'])
+  const [slotQueue, setSlotQueue] = useState<PrimaryElement[]>(['toxin', 'cold'])
+  const [innateEl, setInnateEl] = useState<PrimaryElement | null>('heat')
+
+  const orderedResult = useMemo(
+    () => simulateElementOrder(slotQueue, innateEl),
+    [slotQueue, innateEl]
+  )
 
   const toggleBase = (el: string) => {
     setSelectedBase((prev) => {
@@ -89,6 +97,96 @@ export function ElementsPanel() {
             </p>
           </div>
         )}
+
+        {/* 4-Slot + Weapon Innate Order Sandbox */}
+        <div className="rounded-xl border border-orokin/35 bg-surface/80 p-3.5 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-bold text-orokin-bright">
+              {lang === 'zh'
+                ? 'Mod 槽位排序模擬器（最多 4 格 ＋ 第 9 順位武器原生元素）'
+                : 'Mod Order Simulator (Up to 4 Slots + #9 Innate Weapon Element)'}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setSlotQueue([])
+                setInnateEl(null)
+              }}
+              className="text-[11px] text-ink-muted hover:text-orokin"
+            >
+              {lang === 'zh' ? '重置順序' : 'Reset'}
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="text-[11px] text-ink-muted">{lang === 'zh' ? '加入槽位：' : 'Add Slot:'}</span>
+            {BASE_ELEMENTS.map((el) => (
+              <button
+                key={`q-${el.key}`}
+                type="button"
+                disabled={slotQueue.length >= 4 || slotQueue.includes(el.key)}
+                onClick={() => setSlotQueue((prev) => [...prev, el.key])}
+                className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2 py-1 text-[11px] font-semibold text-ink hover:border-orokin disabled:opacity-40"
+              >
+                <ElementIcon element={el.key} className="h-3.5 w-3.5" />
+                <span>+ {lang === 'zh' ? el.zh.split(' ')[0] : el.en}</span>
+              </button>
+            ))}
+
+            <span className="ml-2 text-[11px] text-ink-muted">{lang === 'zh' ? '武器原生 (#9)：' : 'Innate (#9):'}</span>
+            <select
+              value={innateEl ?? 'none'}
+              onChange={(e) => setInnateEl(e.target.value === 'none' ? null : (e.target.value as PrimaryElement))}
+              aria-label="Innate weapon element"
+              className="rounded-lg border border-border bg-card px-2 py-1 text-[11px] font-semibold text-ink"
+            >
+              <option value="none">{lang === 'zh' ? '無原生元素' : 'None'}</option>
+              {BASE_ELEMENTS.map((el) => (
+                <option key={`inn-${el.key}`} value={el.key}>
+                  {lang === 'zh' ? el.zh : el.en}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {slotQueue.map((elKey, idx) => (
+                <button
+                  key={`slot-${elKey}-${idx}`}
+                  type="button"
+                  onClick={() => setSlotQueue((prev) => prev.filter((_, i) => i !== idx))}
+                  className="inline-flex items-center gap-1 rounded-lg border border-orokin/40 bg-card px-2 py-1 font-mono text-[11px] text-ink hover:border-danger"
+                >
+                  <span className="text-orokin">#{idx + 1}</span>
+                  <ElementIcon element={elKey} className="h-3.5 w-3.5" />
+                  <X className="h-3 w-3 text-ink-muted" aria-hidden="true" />
+                </button>
+              ))}
+              {innateEl && (
+                <span className="inline-flex items-center gap-1 rounded-lg border border-void/40 bg-void/10 px-2 py-1 font-mono text-[11px] text-void">
+                  <span>#9</span>
+                  <ElementIcon element={innateEl} className="h-3.5 w-3.5" />
+                </span>
+              )}
+            </div>
+
+            {orderedResult.length > 0 && (
+              <>
+                <span className="text-ink-muted font-bold">→</span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {orderedResult.map((res) => (
+                    <ElementBadge
+                      key={res.id}
+                      label={lang === 'zh' ? res.zh : res.en}
+                      variant={res.isCombined ? 'weakness' : 'neutral'}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
 
         {/* All 6 Combined Elements Grid */}
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 pt-1">

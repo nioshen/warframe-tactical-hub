@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  ArrowDown,
   ArrowLeftRight,
   ClipboardPaste,
   Flame,
   RotateCcw,
   Search,
+  Wand2,
   Zap,
 } from 'lucide-react'
 import { CATALOG_ARCANES } from '../../data/curated/arcanes'
@@ -27,11 +29,14 @@ import { estimateBuildMarketCost } from '../../utils/marketCost'
 import { encodeBuildToParam } from '../../utils/shareCodec'
 import {
   CYCLABLE_POLARITIES,
+  PRIMARY_ELEMENTS,
+  applyModRank,
   calculateCapacity,
   calculateTargetDps,
   calculateWarframeStats,
   calculateWeaponStats,
   getCritTierMeta,
+  suggestMinimumForma,
 } from '../../utils/simulator'
 import { ModalDialog } from '../common/ModalDialog'
 import { GearThumbnail } from '../common/WarframeIcons'
@@ -41,9 +46,12 @@ import { ArchonShardModal, RivenEditorModal } from './RivenAndShardModals'
 import { SimulatorModGrid } from './SimulatorModGrid'
 import { SimulatorStatsCard, type PinnedBaselineState } from './SimulatorStatsCard'
 
+const SIM_DRAFT_STORAGE_KEY = 'tenno_hub_sim_draft_v1'
+
 export function BuildSimulatorPanel() {
-  const { lang, simulatorDraft, setSimulatorDraft, saveCustomBuild } = useAppStore()
+  const { lang, simulatorDraft, setSimulatorDraft, saveCustomBuild, showToast } = useAppStore()
   const { snapshot: marketSnapshot } = useMarketPrices()
+  const draftHydratedRef = useRef(false)
 
   const [warframes, setWarframes] = useState<CatalogWarframe[]>([])
   const [weapons, setWeapons] = useState<CatalogWeapon[]>([])
@@ -60,6 +68,7 @@ export function BuildSimulatorPanel() {
   const [exilusId, setExilusId] = useState<string | null>(null)
   const [slotModIds, setSlotModIds] = useState<(string | null)[]>(Array(8).fill(null))
   const [slotPolarities, setSlotPolarities] = useState<(Polarity | null)[]>(Array(8).fill(null))
+  const [slotModRanks, setSlotModRanks] = useState<Record<number, number>>({})
   const [arcaneIds, setArcaneIds] = useState<(string | null)[]>([null, null])
   const [maxStacks, setMaxStacks] = useState<boolean>(true)
   const [riven, setRiven] = useState<CustomRivenConfig>({ enabled: false, stats: [] })
@@ -106,9 +115,43 @@ export function BuildSimulatorPanel() {
     return m
   }, [mods])
 
+  // Restore auto-saved local draft once on catalog load when no incoming draft overrides it
+  useEffect(() => {
+    if (!catalogLoaded || draftHydratedRef.current) return
+    draftHydratedRef.current = true
+    if (simulatorDraft) return
+    try {
+      const raw = localStorage.getItem(SIM_DRAFT_STORAGE_KEY)
+      if (!raw) return
+      const saved = JSON.parse(raw) as Record<string, any>
+      if (!saved || (saved.itemKind !== 'warframe' && saved.itemKind !== 'weapon')) return
+      const validItem =
+        saved.itemKind === 'warframe'
+          ? warframes.some((w) => w.id === saved.itemId)
+          : weapons.some((w) => w.id === saved.itemId)
+      if (!validItem) return
+      setItemKind(saved.itemKind)
+      setItemId(saved.itemId)
+      if (typeof saved.buildName === 'string') setBuildName(saved.buildName)
+      if (typeof saved.hasPotato === 'boolean') setHasPotato(saved.hasPotato)
+      setAuraOrStanceId(saved.auraOrStanceId ?? null)
+      setAuraPolOverride(saved.auraPolOverride ?? null)
+      setExilusId(saved.exilusId ?? null)
+      if (Array.isArray(saved.slotModIds) && saved.slotModIds.length === 8) setSlotModIds(saved.slotModIds)
+      if (Array.isArray(saved.slotPolarities) && saved.slotPolarities.length === 8) setSlotPolarities(saved.slotPolarities)
+      if (saved.slotModRanks && typeof saved.slotModRanks === 'object') setSlotModRanks(saved.slotModRanks)
+      if (Array.isArray(saved.arcaneIds)) setArcaneIds(saved.arcaneIds)
+      if (typeof saved.maxStacks === 'boolean') setMaxStacks(saved.maxStacks)
+      if (saved.riven) setRiven(saved.riven)
+      if (Array.isArray(saved.archonShards)) setArchonShards(saved.archonShards)
+      if (saved.incarnonChoices) setIncarnonChoices(saved.incarnonChoices)
+    } catch {}
+  }, [catalogLoaded, simulatorDraft, warframes, weapons])
+
   // Apply incoming preset/shared draft once catalog is loaded
   useEffect(() => {
     if (!catalogLoaded || !simulatorDraft) return
+    setSlotModRanks({})
     setItemKind(simulatorDraft.itemKind)
     setItemId(simulatorDraft.itemId)
     setBuildName(simulatorDraft.name)
@@ -205,6 +248,7 @@ export function BuildSimulatorPanel() {
     setAuraOrStanceId(null)
     setExilusId(null)
     setSlotModIds(Array(8).fill(null))
+    setSlotModRanks({})
     setArcaneIds(kind === 'warframe' ? [null, null] : [null])
     setRiven({ enabled: false, stats: [] })
     setArchonShards(Array(5).fill(null))
@@ -228,13 +272,17 @@ export function BuildSimulatorPanel() {
   }
 
   const equippedMods = useMemo(
-    () => slotModIds.map((id) => (id ? modMap.get(id) ?? null : null)),
-    [slotModIds, modMap]
+    () =>
+      slotModIds.map((id, idx) => {
+        const mod = id ? modMap.get(id) ?? null : null
+        return mod ? applyModRank(mod, slotModRanks[idx]) : null
+      }),
+    [slotModIds, slotModRanks, modMap]
   )
   const auraOrStanceMod = auraOrStanceId ? modMap.get(auraOrStanceId) ?? null : null
   const exilusMod = exilusId ? modMap.get(exilusId) ?? null : null
 
-  const capacity = useMemo(() => {
+  const capacityParams = useMemo(() => {
     const maxRank = selectedWeapon ? selectedWeapon.maxRank : 30
     const innatePols = selectedWarframe?.polarities ?? selectedWeapon?.polarities ?? []
     const innateAuraPol =
@@ -242,7 +290,7 @@ export function BuildSimulatorPanel() {
         ? selectedWarframe?.auraPolarity ?? null
         : selectedWeapon?.stancePolarity ?? null
 
-    return calculateCapacity({
+    return {
       maxRank,
       hasPotato,
       innatePolarities: innatePols,
@@ -252,7 +300,7 @@ export function BuildSimulatorPanel() {
       exilusMod,
       slotPolarities,
       slotMods: equippedMods,
-    })
+    }
   }, [
     selectedWarframe,
     selectedWeapon,
@@ -264,6 +312,13 @@ export function BuildSimulatorPanel() {
     slotPolarities,
     equippedMods,
   ])
+
+  const capacity = useMemo(() => calculateCapacity(capacityParams), [capacityParams])
+
+  const formaSuggestion = useMemo(
+    () => (capacity.isOverCapacity ? suggestMinimumForma(capacityParams) : null),
+    [capacity.isOverCapacity, capacityParams]
+  )
 
   const allStatsMods = useMemo(
     () => [...equippedMods, exilusMod, auraOrStanceMod].filter(Boolean) as CatalogMod[],
@@ -329,6 +384,50 @@ export function BuildSimulatorPanel() {
     [wpModdedStats, combatTarget, maxStacks, fullArmorStrip]
   )
 
+  // Auto-save working draft to localStorage after hydration
+  useEffect(() => {
+    if (!catalogLoaded || !draftHydratedRef.current) return
+    try {
+      localStorage.setItem(
+        SIM_DRAFT_STORAGE_KEY,
+        JSON.stringify({
+          itemKind,
+          itemId,
+          buildName,
+          hasPotato,
+          auraOrStanceId,
+          auraPolOverride,
+          exilusId,
+          slotModIds,
+          slotPolarities,
+          slotModRanks,
+          arcaneIds,
+          maxStacks,
+          riven,
+          archonShards,
+          incarnonChoices,
+        })
+      )
+    } catch {}
+  }, [
+    catalogLoaded,
+    itemKind,
+    itemId,
+    buildName,
+    hasPotato,
+    auraOrStanceId,
+    auraPolOverride,
+    exilusId,
+    slotModIds,
+    slotPolarities,
+    slotModRanks,
+    arcaneIds,
+    maxStacks,
+    riven,
+    archonShards,
+    incarnonChoices,
+  ])
+
   const buildMarketCost = useMemo(
     () =>
       estimateBuildMarketCost({
@@ -362,9 +461,31 @@ export function BuildSimulatorPanel() {
     setAuraOrStanceId(parsed.auraOrStanceId)
     setExilusId(parsed.exilusId)
     setSlotModIds(parsed.slotModIds)
+    setSlotModRanks({})
     setArcaneIds(parsed.arcaneIds)
     setRiven({ enabled: false, stats: [] })
     setArchonShards(Array(5).fill(null))
+  }
+
+  const swapSlots = (srcIdx: number, dstIdx: number) => {
+    if (srcIdx === dstIdx) return
+    setSlotModIds((prev) => {
+      const next = [...prev]
+      const tmp = next[srcIdx]
+      next[srcIdx] = next[dstIdx]
+      next[dstIdx] = tmp
+      return next
+    })
+    setSlotModRanks((prev) => {
+      const next = { ...prev }
+      const rSrc = next[srcIdx]
+      const rDst = next[dstIdx]
+      if (rDst !== undefined) next[srcIdx] = rDst
+      else delete next[srcIdx]
+      if (rSrc !== undefined) next[dstIdx] = rSrc
+      else delete next[dstIdx]
+      return next
+    })
   }
 
   const handleSlotTap = (idx: number) => {
@@ -380,14 +501,7 @@ export function BuildSimulatorPanel() {
       setSwapSourceIdx(null)
       return
     }
-    const src = swapSourceIdx
-    setSlotModIds((prev) => {
-      const next = [...prev]
-      const tmp = next[src]
-      next[src] = next[idx]
-      next[idx] = tmp
-      return next
-    })
+    swapSlots(swapSourceIdx, idx)
     setSwapSourceIdx(null)
   }
 
@@ -585,6 +699,7 @@ export function BuildSimulatorPanel() {
                   setAuraOrStanceId(null)
                   setExilusId(null)
                   setSlotModIds(Array(8).fill(null))
+                  setSlotModRanks({})
                   setArcaneIds(itemKind === 'warframe' ? [null, null] : [null])
                   setRiven({ enabled: false, stats: [] })
                   setArchonShards(Array(5).fill(null))
@@ -628,6 +743,27 @@ export function BuildSimulatorPanel() {
             <div className="rounded-lg border border-border bg-surface px-2.5 py-1 font-mono text-orokin-bright">
               Forma: {capacity.formaUsed}
             </div>
+            {capacity.isOverCapacity && formaSuggestion && formaSuggestion.extraFormaNeeded > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSlotPolarities(formaSuggestion.recommendedPolarities)
+                  showToast(
+                    lang === 'zh'
+                      ? `已自動配置 +${formaSuggestion.extraFormaNeeded} 顆 Forma（剩餘容量 ${formaSuggestion.projectedRemaining}）`
+                      : `Applied +${formaSuggestion.extraFormaNeeded} Forma (${formaSuggestion.projectedRemaining} cap left)`
+                  )
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-danger/50 bg-danger/10 px-2.5 py-1 text-xs font-bold text-danger hover:bg-danger/20"
+              >
+                <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {lang === 'zh'
+                    ? `建議極化 (+${formaSuggestion.extraFormaNeeded} Forma)`
+                    : `Auto-Forma (+${formaSuggestion.extraFormaNeeded})`}
+                </span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -652,6 +788,12 @@ export function BuildSimulatorPanel() {
           exilusMod={exilusMod}
           slotModIds={slotModIds}
           slotPolarities={slotPolarities}
+          slotModRanks={slotModRanks}
+          weaponInnateElements={
+            selectedWeapon
+              ? PRIMARY_ELEMENTS.filter((el) => (selectedWeapon.damageBreakdown[el] ?? 0) > 0)
+              : undefined
+          }
           modMap={modMap}
           capacity={capacity}
           swapMode={swapMode}
@@ -664,6 +806,10 @@ export function BuildSimulatorPanel() {
           onOpenModPicker={setModPickerTarget}
           onSlotTap={handleSlotTap}
           onCyclePolarity={cyclePolarity}
+          onChangeModRank={(slotIdx, rank) =>
+            setSlotModRanks((prev) => ({ ...prev, [slotIdx]: rank }))
+          }
+          onDragSwapSlots={swapSlots}
           onOpenArcanePicker={setArcanePickerSlot}
           onRemoveArcane={(slotIdx) =>
             setArcaneIds((prev) => prev.map((a, i) => (i === slotIdx ? null : a)))
@@ -803,6 +949,11 @@ export function BuildSimulatorPanel() {
             if (modPickerTarget.type === 'normal') {
               const targetIdx = modPickerTarget.index
               setSlotModIds((prev) => prev.map((m, i) => (i === targetIdx ? newModId : m)))
+              setSlotModRanks((prev) => {
+                const next = { ...prev }
+                delete next[targetIdx]
+                return next
+              })
             } else if (modPickerTarget.type === 'exilus') {
               setExilusId(newModId)
             } else {
@@ -899,6 +1050,32 @@ export function BuildSimulatorPanel() {
         mods={mods}
         onApply={applyImportedBuild}
       />
+
+      {/* Mobile Sticky Live HUD Bar (keeps right clearance for Quick Search FAB) */}
+      <div className="lg:hidden fixed left-3 right-[4.25rem] bottom-[4.75rem] z-20 flex items-center justify-between gap-2 rounded-xl border border-orokin/40 bg-surface-elevated/95 px-3 py-2 text-xs shadow-xl backdrop-blur-md">
+        <div className="flex min-w-0 items-center gap-2.5 font-mono">
+          <span className={capacity.isOverCapacity ? 'font-bold text-danger' : 'font-bold text-success'}>
+            {capacity.remainingCapacity}/{capacity.maxCapacity}
+          </span>
+          {itemKind === 'weapon' && (targetDpsResult || wpModdedStats) ? (
+            <span className="truncate font-bold text-orokin-bright">
+              DPS {(targetDpsResult?.effectiveBurstDps ?? wpModdedStats?.burstDps ?? 0).toLocaleString()}
+            </span>
+          ) : wfModdedStats ? (
+            <span className="truncate font-bold text-void">
+              EHP {wfModdedStats.effectiveHp.toLocaleString()} · STR {wfModdedStats.abilityStrength}%
+            </span>
+          ) : null}
+        </div>
+        <button
+          type="button"
+          onClick={() => document.getElementById('sim-stats-card')?.scrollIntoView({ behavior: 'smooth' })}
+          className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-orokin/15 px-2.5 py-1 text-[11px] font-bold text-orokin-bright"
+        >
+          <span>{lang === 'zh' ? '數值' : 'Stats'}</span>
+          <ArrowDown className="h-3 w-3" aria-hidden="true" />
+        </button>
+      </div>
     </div>
   )
 }
