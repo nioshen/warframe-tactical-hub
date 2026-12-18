@@ -3,6 +3,46 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Tenno Tactical Hub | Warframe 中英雙語實戰攻略與配卡模擬器</title>
+    <meta
+      name="description"
+      content="Warframe 戰甲神兵中英雙語實戰攻略 PWA：資源收集農點、Boss 30 秒戰術卡、遺物與 warframe.market 行情、全圖鑑配卡模擬器（靈化、紫卡、源力石、Auto-Forma）、Jade Shadows/1999 元素克制、每週清單與截圖 OCR 盤點。"
+    />
+    <meta
+      name="keywords"
+      content="Warframe,戰甲神兵,攻略,配卡模擬器,Build Simulator,資源收集,Boss攻略,夜靈三傻,遺物農點,warframe.market,元素克制,Jade Shadows,Warframe 1999,靈化武器,Incarnon,精通段位,OCR,PWA"
+    />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://nioshen.github.io/warframe-tactical-hub/" />
+    <link rel="alternate" hreflang="zh-Hant" href="https://nioshen.github.io/warframe-tactical-hub/" />
+    <link rel="alternate" hreflang="en" href="https://nioshen.github.io/warframe-tactical-hub/?lang=en" />
+    <link rel="alternate" hreflang="x-default" href="https://nioshen.github.io/warframe-tactical-hub/" />
+
+    <!-- Open Graph (Discord / Line / Facebook / Reddit) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Tenno Tactical Hub" />
+    <meta property="og:title" content="Tenno Tactical Hub | Warframe 中英雙語實戰攻略與配卡模擬器" />
+    <meta
+      property="og:description"
+      content="整合開荒至鋼韌攻略、資源與 Boss 速查、遺物行情、全圖鑑自由配卡模擬器、元素順序模擬、1999 週常與瀏覽器端 OCR 盤點的免費離線 PWA。"
+    />
+    <meta property="og:url" content="https://nioshen.github.io/warframe-tactical-hub/" />
+    <meta property="og:image" content="https://nioshen.github.io/warframe-tactical-hub/og-cover.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Tenno Tactical Hub - Warframe Bilingual Tactical Field Guide & Build Simulator" />
+    <meta property="og:locale" content="zh_TW" />
+    <meta property="og:locale:alternate" content="en_US" />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Tenno Tactical Hub | Warframe 中英雙語實戰攻略與配卡模擬器" />
+    <meta
+      name="twitter:description"
+      content="Bilingual Warframe field guide & full-catalog build simulator with Incarnons, Rivens, Archon Shards, market snapshots, 1999 weekly tracker, and client-side OCR."
+    />
+    <meta name="twitter:image" content="https://nioshen.github.io/warframe-tactical-hub/og-cover.png" />
+
     <meta name="color-scheme" content="dark" />
     <script>
       try {
@@ -15,14 +55,58 @@
       } catch (e) {}
     </script>
     <meta name="theme-color" content="#090d16" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="apple-touch-icon" href="./icon.svg" />
-    <title>Tenno Tactical Hub | Warframe 中英雙語實戰攻略</title>
+
+    <!-- Structured Data (JSON-LD) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "Tenno Tactical Hub",
+            "alternateName": "Warframe 中英雙語實戰攻略",
+            "url": "https://nioshen.github.io/warframe-tactical-hub/",
+            "inLanguage": ["zh-Hant", "en"]
+          },
+          {
+            "@type": "WebApplication",
+            "name": "Tenno Tactical Hub",
+            "url": "https://nioshen.github.io/warframe-tactical-hub/",
+            "applicationCategory": "GameApplication",
+            "operatingSystem": "Any",
+            "inLanguage": ["zh-Hant", "en"],
+            "description": "Free bilingual (Traditional Chinese / English) Warframe tactical guide, resource & boss quick-reference, relic & warframe.market tracker, full-catalog build simulator, and client-side OCR inventory scanner.",
+            "image": "https://nioshen.github.io/warframe-tactical-hub/og-cover.png",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            }
+          }
+        ]
+      }
+    </script>
   </head>
   <body class="bg-surface text-ink antialiased selection:bg-orokin/30 selection:text-orokin-bright">
     <div id="root"></div>
+    <noscript>
+      <main style="max-width: 720px; margin: 2rem auto; padding: 1.5rem; font-family: system-ui, sans-serif; color: #f1f5f9;">
+        <h1>Tenno Tactical Hub | Warframe 中英雙語實戰攻略與配卡模擬器</h1>
+        <p>請啟用 JavaScript 以使用互動式全圖鑑配卡模擬器、即時世界狀態與端側 OCR 截圖辨識功能。</p>
+        <ul>
+          <li>資源收集攻略：奧羅金電池、氬結晶、碲、Endo、鋼韌精華等開荒與鋼韌節點。</li>
+          <li>Boss 30 秒戰術卡：夜靈三傻、利潤收割者、執政官獵殺、虛空天使與 1999 H-09 戰車。</li>
+          <li>遺物與 Prime 市場行情：warframe.market 快照、杜卡德效率與光輝車機率計算。</li>
+          <li>全圖鑑配卡模擬器：支援靈化進化、自訂紫卡、執政官源力石、Auto-Forma 與 A/B 對比。</li>
+          <li>Jade Shadows / 1999 元素克制、效價融合計算、每週迴廊輪替與精通段位追蹤。</li>
+        </ul>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

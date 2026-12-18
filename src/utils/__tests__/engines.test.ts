@@ -37,6 +37,12 @@ import {
 } from '../simulator'
 import { getArgonDecayCountdown, parseCycleProgress } from '../timeHelpers'
 import {
+  SITE_BASE_URL,
+  buildRouteQueryString,
+  parseInitialRouteFromSearch,
+  resolvePageSeoMeta,
+} from '../seo'
+import {
   QR_SAFE_CHAR_LIMIT,
   decodeSyncPayload,
   encodeSyncPayload,
@@ -620,5 +626,45 @@ describe('v2.6 Visual, Mod Rank, Auto-Forma & Time Helpers', () => {
     expect(parseCycleProgress('25:00', 50)).toBe(50)
     expect(parseCycleProgress('1h 00m', 120)).toBe(50)
     expect(parseCycleProgress('--:--', 50)).toBeNull()
+  })
+
+  it('parses deep links, builds clean query strings, and resolves bilingual SEO metadata', () => {
+    const defaultMeta = resolvePageSeoMeta({
+      lang: 'zh',
+      activeTab: 'hub',
+      guidesSubTab: 'resources',
+      buildsMode: 'curated',
+      toolsSubTab: 'elements',
+      myTennoSubTab: 'overview',
+      focusedId: null,
+    })
+    expect(defaultMeta.canonicalUrl).toBe(SITE_BASE_URL)
+    expect(defaultMeta.htmlLang).toBe('zh-Hant')
+
+    const parsed = parseInitialRouteFromSearch('?tab=guides&sub=bosses&focus=eidolon-trio&lang=en')
+    expect(parsed).toEqual({
+      lang: 'en',
+      activeTab: 'guides',
+      guidesSubTab: 'bosses',
+      focusedId: 'eidolon-trio',
+    })
+
+    const state = {
+      lang: 'en' as const,
+      activeTab: 'guides' as const,
+      guidesSubTab: 'bosses' as const,
+      buildsMode: 'curated' as const,
+      toolsSubTab: 'elements' as const,
+      myTennoSubTab: 'overview' as const,
+      focusedId: 'eidolon-trio',
+    }
+    expect(buildRouteQueryString(state)).toBe('?tab=guides&sub=bosses&focus=eidolon-trio&lang=en')
+    const bossMeta = resolvePageSeoMeta(state)
+    expect(bossMeta.htmlLang).toBe('en')
+    expect(bossMeta.title).toContain('Boss Tactical Guides')
+    expect(bossMeta.title).toContain('Eidolon Trio')
+
+    const invalid = parseInitialRouteFromSearch('?tab=evil&focus=<script>&lang=fr')
+    expect(invalid).toEqual({})
   })
 })

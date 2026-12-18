@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://nioshen.github.io/warframe-tactical-hub/sitemap.xml

@@ -17,6 +17,7 @@ import type {
   ToolsSubTab,
 } from '../types/warframe'
 import { decodeBuildFromParam } from '../utils/shareCodec'
+import { buildRouteQueryString, parseInitialRouteFromSearch, syncDocumentSeo } from '../utils/seo'
 import { decodeSyncPayload, mergeUserData, type UserSyncState } from '../utils/syncCodec'
 
 const STORAGE_KEYS = {
@@ -117,7 +118,10 @@ interface AppStoreContextValue {
 const AppStoreContext = createContext<AppStoreContextValue | null>(null)
 
 export function AppStoreProvider({ children }: { children: ReactNode }) {
+  const initialRoute = typeof window !== 'undefined' ? parseInitialRouteFromSearch(window.location.search) : {}
+
   const [lang, setLangState] = useState<Language>(() => {
+    if (initialRoute.lang) return initialRoute.lang
     try {
       return localStorage.getItem(STORAGE_KEYS.lang) === 'en' ? 'en' : 'zh'
     } catch {
@@ -133,12 +137,12 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }
   })
 
-  const [activeTab, setActiveTab] = useState<MainTab>('hub')
-  const [guidesSubTab, setGuidesSubTab] = useState<GuidesSubTab>('resources')
-  const [buildsMode, setBuildsMode] = useState<BuildsSubMode>('curated')
-  const [toolsSubTab, setToolsSubTab] = useState<ToolsSubTab>('elements')
-  const [myTennoSubTab, setMyTennoSubTab] = useState<MyTennoSubTab>('overview')
-  const [focusedId, setFocusedId] = useState<string | null>(null)
+  const [activeTab, setActiveTab] = useState<MainTab>(() => initialRoute.activeTab ?? 'hub')
+  const [guidesSubTab, setGuidesSubTab] = useState<GuidesSubTab>(() => initialRoute.guidesSubTab ?? 'resources')
+  const [buildsMode, setBuildsMode] = useState<BuildsSubMode>(() => initialRoute.buildsMode ?? 'curated')
+  const [toolsSubTab, setToolsSubTab] = useState<ToolsSubTab>(() => initialRoute.toolsSubTab ?? 'elements')
+  const [myTennoSubTab, setMyTennoSubTab] = useState<MyTennoSubTab>(() => initialRoute.myTennoSubTab ?? 'overview')
+  const [focusedId, setFocusedId] = useState<string | null>(() => initialRoute.focusedId ?? null)
   const [isSearchOpen, setSearchOpen] = useState(false)
 
   const [playerFilter, setPlayerFilterState] = useState<PlayerStateFilter>(() =>
@@ -277,6 +281,30 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
+
+  // Keep document SEO metadata & clean shareable query URL synced with current view
+  useEffect(() => {
+    const seoState = {
+      lang,
+      activeTab,
+      guidesSubTab,
+      buildsMode,
+      toolsSubTab,
+      myTennoSubTab,
+      focusedId,
+    }
+    syncDocumentSeo(seoState)
+    if (typeof window !== 'undefined') {
+      const currentParams = new URLSearchParams(window.location.search)
+      if (!currentParams.has('build') && !currentParams.has('sync')) {
+        const nextUrl = `${window.location.pathname}${buildRouteQueryString(seoState)}`
+        const currentUrl = `${window.location.pathname}${window.location.search}`
+        if (nextUrl !== currentUrl) {
+          window.history.replaceState({}, '', nextUrl)
+        }
+      }
+    }
+  }, [lang, activeTab, guidesSubTab, buildsMode, toolsSubTab, myTennoSubTab, focusedId])
 
   const setPlayerFilter = useCallback((next: PlayerStateFilter) => {
     setPlayerFilterState(next)

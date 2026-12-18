@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset
+  xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+  xmlns:xhtml="http://www.w3.org/1999/xhtml"
+>
+  <url>
+    <loc>https://nioshen.github.io/warframe-tactical-hub/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://nioshen.github.io/warframe-tactical-hub/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://nioshen.github.io/warframe-tactical-hub/?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://nioshen.github.io/warframe-tactical-hub/" />
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://nioshen.github.io/warframe-tactical-hub/?tab=guides&amp;sub=resources</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://nioshen.github.io/warframe-tactical-hub/?tab=guides&amp;sub=resources" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://nioshen.github.io/warframe-tactical-hub/?tab=guides&amp;sub=resources&amp;lang=en" />
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://nioshen.github.io/warframe-tactical-hub/?tab=guides&amp;sub=bosses</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://nioshen.github.io/warframe-tactical-hub/?tab=guides&amp;sub=bosses" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://nioshen.github.io/warframe-tactical-hub/?tab=guides&amp;sub=bosses&amp;lang=en" />
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://nioshen.github.io/warframe-tactical-hub/?tab=guides&amp;sub=relics</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://nioshen.github.io/warframe-tactical-hub/?tab=guides&amp;sub=relics" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://nioshen.github.io/warframe-tactical-hub/?tab=guides&amp;sub=relics&amp;lang=en" />
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://nioshen.github.io/warframe-tactical-hub/?tab=builds&amp;mode=curated</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://nioshen.github.io/warframe-tactical-hub/?tab=builds&amp;mode=curated" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://nioshen.github.io/warframe-tactical-hub/?tab=builds&amp;mode=curated&amp;lang=en" />
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://nioshen.github.io/warframe-tactical-hub/?tab=builds&amp;mode=simulator</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://nioshen.github.io/warframe-tactical-hub/?tab=builds&amp;mode=simulator" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://nioshen.github.io/warframe-tactical-hub/?tab=builds&amp;mode=simulator&amp;lang=en" />
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://nioshen.github.io/warframe-tactical-hub/?tab=tools&amp;sub=elements</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://nioshen.github.io/warframe-tactical-hub/?tab=tools&amp;sub=elements" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://nioshen.github.io/warframe-tactical-hub/?tab=tools&amp;sub=elements&amp;lang=en" />
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://nioshen.github.io/warframe-tactical-hub/?tab=tools&amp;sub=worldstate</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://nioshen.github.io/warframe-tactical-hub/?tab=tools&amp;sub=worldstate" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://nioshen.github.io/warframe-tactical-hub/?tab=tools&amp;sub=worldstate&amp;lang=en" />
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://nioshen.github.io/warframe-tactical-hub/?tab=tools&amp;sub=weekly</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://nioshen.github.io/warframe-tactical-hub/?tab=tools&amp;sub=weekly" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://nioshen.github.io/warframe-tactical-hub/?tab=tools&amp;sub=weekly&amp;lang=en" />
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://nioshen.github.io/warframe-tactical-hub/?tab=my-tenno&amp;sub=mastery</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://nioshen.github.io/warframe-tactical-hub/?tab=my-tenno&amp;sub=mastery" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://nioshen.github.io/warframe-tactical-hub/?tab=my-tenno&amp;sub=mastery&amp;lang=en" />
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+</urlset>
